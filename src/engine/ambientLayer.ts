@@ -506,6 +506,7 @@ export class BackgroundAmbientController {
   }
 
   public destroy(): void {
+    this.preset = null;
     this.clear();
   }
 }

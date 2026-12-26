@@ -508,9 +508,7 @@ export class PixiPuppetStage {
   private camFocusStartTime = 0;
   private shakePower = 0;
   private snapZoomBoost = 0;
-  private lastMainExpr: ExpressionId = 'neutral';
-  private lastMainMove: MovementId = 'idle';
-  private extraPrevState = new Map<string, { expr: ExpressionId; move: MovementId }>();
+  private actorPrevState = new Map<string, { expr: ExpressionId; move: MovementId }>();
   private smoothedFacing = 1;
   private smoothedSideCompression = 1;
   private viewportW = 800;
@@ -911,6 +909,41 @@ export class PixiPuppetStage {
       this.shakePower = Math.max(this.shakePower, 17);
       this.snapZoomBoost = Math.max(this.snapZoomBoost, 0.08);
     }
+  }
+
+  private trackActorImpact(
+    actorKey: string,
+    expr: ExpressionId,
+    move: MovementId
+  ): void {
+    const prev = this.actorPrevState.get(actorKey);
+    if (prev) {
+      if (
+        expr !== prev.expr &&
+        (expr === 'surprised' || expr === 'angry' || expr === 'pain' || expr === 'afraid')
+      ) {
+        this.triggerImpact('shock');
+      }
+      if (move !== prev.move) {
+        if (
+          move === 'fall' ||
+          move === 'slip' ||
+          move === 'dead' ||
+          move === 'punch' ||
+          move === 'kick' ||
+          move === 'stomp'
+        ) {
+          this.triggerImpact('hit');
+        } else if (
+          move === 'scream_up' ||
+          move === 'panic_run' ||
+          move === 'flee'
+        ) {
+          this.triggerImpact('shock');
+        }
+      }
+    }
+    this.actorPrevState.set(actorKey, { expr, move });
   }
 
   public destroy(): void {
@@ -2840,20 +2873,17 @@ export class PixiPuppetStage {
     const cartoonFxOn = this.state.options.cartoonFx !== false;
     this.cartoonFxLayer.clear();
 
-    const shakeX =
-      cartoonFxOn && this.shakePower > 0
-        ? Math.sin(this.elapsedTime * 62) * this.shakePower
-        : 0;
-    const shakeY =
-      cartoonFxOn && this.shakePower > 0
-        ? Math.cos(this.elapsedTime * 53) * this.shakePower * 0.72
-        : 0;
-    const zoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
-
     if (this.state.stageEmpty) {
-      this.lastMainExpr = 'neutral';
-      this.lastMainMove = 'idle';
-      this.extraPrevState.clear();
+      this.actorPrevState.clear();
+      const emptyShakeX =
+        cartoonFxOn && this.shakePower > 0
+          ? Math.sin(this.elapsedTime * 62) * this.shakePower
+          : 0;
+      const emptyShakeY =
+        cartoonFxOn && this.shakePower > 0
+          ? Math.cos(this.elapsedTime * 53) * this.shakePower * 0.72
+          : 0;
+      const emptyZoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
       this.characterRoot.visible = false;
       this.characterShadow.visible = false;
       this.speechBubbleLayer.visible = false;
@@ -2862,10 +2892,10 @@ export class PixiPuppetStage {
       this.camX = dampValue(this.camX, this.userPanX, 7.5, dt);
       this.camY = dampValue(this.camY, this.userPanY, 7.5, dt);
       this.cameraContainer.position.set(
-        this.viewportW * 0.5 + (this.camX + shakeX) * this.baseScale,
-        this.viewportH * 0.58 + (this.camY + shakeY) * this.baseScale
+        this.viewportW * 0.5 + (this.camX + emptyShakeX) * this.baseScale,
+        this.viewportH * 0.58 + (this.camY + emptyShakeY) * this.baseScale
       );
-      this.cameraContainer.scale.set(this.viewZoom * zoomBoost);
+      this.cameraContainer.scale.set(this.viewZoom * emptyZoomBoost);
       this.bgSpriteLayer.scale.set(1);
       const emptyParallaxX = Math.max(-110, Math.min(110, -this.camX * 0.14));
       const emptyParallaxY = Math.max(-42, Math.min(42, -this.camY * 0.07));
@@ -2879,56 +2909,35 @@ export class PixiPuppetStage {
       return;
     }
 
-    // Trigger camera shake & snap-zoom on punchline / impact transitions
-    if (activeExpression !== this.lastMainExpr) {
-      if (
-        activeExpression === 'surprised' ||
-        activeExpression === 'angry' ||
-        activeExpression === 'pain' ||
-        activeExpression === 'afraid'
-      ) {
-        this.triggerImpact('shock');
-      }
-      this.lastMainExpr = activeExpression;
+    // Prune vanished actors once per frame & track main actor transitions by instanceId
+    const mainActorKey = this.state.activeActorId ?? '__main__';
+    const liveActorKeys = new Set<string>([
+      mainActorKey,
+      ...(this.state.extraActors ?? []).map((a) => a.instanceId),
+    ]);
+    for (const key of this.actorPrevState.keys()) {
+      if (!liveActorKeys.has(key)) this.actorPrevState.delete(key);
     }
-    if (activeMovement !== this.lastMainMove) {
-      if (
-        activeMovement === 'fall' ||
-        activeMovement === 'slip' ||
-        activeMovement === 'dead' ||
-        activeMovement === 'punch' ||
-        activeMovement === 'kick' ||
-        activeMovement === 'stomp'
-      ) {
-        this.triggerImpact('hit');
-      } else if (
-        activeMovement === 'scream_up' ||
-        activeMovement === 'panic_run' ||
-        activeMovement === 'flee'
-      ) {
-        this.triggerImpact('shock');
-      }
-      this.lastMainMove = activeMovement;
-    }
+    this.trackActorImpact(mainActorKey, activeExpression, activeMovement);
 
-    const activeShakeX =
+    const shakeX =
       cartoonFxOn && this.shakePower > 0
         ? Math.sin(this.elapsedTime * 62) * this.shakePower
         : 0;
-    const activeShakeY =
+    const shakeY =
       cartoonFxOn && this.shakePower > 0
         ? Math.cos(this.elapsedTime * 53) * this.shakePower * 0.72
         : 0;
-    const activeZoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
+    const zoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
 
     this.characterRoot.visible = true;
     this.characterShadow.visible = true;
 
     this.cameraContainer.position.set(
-      this.viewportW * 0.5 + (this.camX + activeShakeX) * this.baseScale,
-      this.viewportH * 0.58 + (this.camY + activeShakeY) * this.baseScale
+      this.viewportW * 0.5 + (this.camX + shakeX) * this.baseScale,
+      this.viewportH * 0.58 + (this.camY + shakeY) * this.baseScale
     );
-    this.cameraContainer.scale.set(this.viewZoom * activeZoomBoost);
+    this.cameraContainer.scale.set(this.viewZoom * zoomBoost);
     this.bgSpriteLayer.scale.set(1 / Math.min(1, fit));
 
     // Gentle 2.5D parallax shift so backgrounds glide behind foreground characters
@@ -3179,14 +3188,7 @@ export class PixiPuppetStage {
 
   private updateExtraActors(dt: number): void {
     const actors = this.state.extraActors ?? [];
-    if (actors.length === 0) {
-      this.extraPrevState.clear();
-      return;
-    }
-    const activeExtraIds = new Set(actors.map((a) => a.instanceId));
-    for (const key of this.extraPrevState.keys()) {
-      if (!activeExtraIds.has(key)) this.extraPrevState.delete(key);
-    }
+    if (actors.length === 0) return;
     const charById = new Map(this.state.characters.map((c) => [c.id, c]));
     const useTimeline =
       !this.state.isRecording &&
@@ -3483,41 +3485,7 @@ export class PixiPuppetStage {
       const hwx = ax + headWb.x * actor.transform.scale * entry.smoothedFacing;
       const hwy = ay + (headWb.y - 52) * actor.transform.scale;
 
-      const prevExtra = this.extraPrevState.get(actor.instanceId);
-      if (prevExtra) {
-        if (actorExpression !== prevExtra.expr) {
-          if (
-            actorExpression === 'surprised' ||
-            actorExpression === 'angry' ||
-            actorExpression === 'pain' ||
-            actorExpression === 'afraid'
-          ) {
-            this.triggerImpact('shock');
-          }
-        }
-        if (actorMovement !== prevExtra.move) {
-          if (
-            actorMovement === 'fall' ||
-            actorMovement === 'slip' ||
-            actorMovement === 'dead' ||
-            actorMovement === 'punch' ||
-            actorMovement === 'kick' ||
-            actorMovement === 'stomp'
-          ) {
-            this.triggerImpact('hit');
-          } else if (
-            actorMovement === 'scream_up' ||
-            actorMovement === 'panic_run' ||
-            actorMovement === 'flee'
-          ) {
-            this.triggerImpact('shock');
-          }
-        }
-      }
-      this.extraPrevState.set(actor.instanceId, {
-        expr: actorExpression,
-        move: actorMovement,
-      });
+      this.trackActorImpact(actor.instanceId, actorExpression, actorMovement);
 
       if (this.state.options.cartoonFx !== false) {
         drawActorCartoonFx(this.cartoonFxLayer, {

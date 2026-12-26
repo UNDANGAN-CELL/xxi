@@ -535,8 +535,8 @@ export function buildBuiltinPropContainer(id: BuiltinPropId, text?: string): Con
 
     case 'payung': {
       g.moveTo(0, -56).lineTo(0, 34).stroke({ color: 0x3a404a, width: 5 });
-      g.arc(10, 34, 10, Math.PI, 0, true).stroke({ color: 0x3a404a, width: 5 });
-      g.arc(0, -40, 68, Math.PI, 0).closePath()
+      g.moveTo(0, 34).arc(10, 34, 10, Math.PI, 0, true).stroke({ color: 0x3a404a, width: 5 });
+      g.moveTo(-68, -40).arc(0, -40, 68, Math.PI, 0).closePath()
         .fill(0xe06a7b)
         .stroke({ color: 0x171a21, width: 2.5 });
       g.poly([0, -108, -28, -40, 28, -40]).fill(0xf7c1c8);
@@ -551,7 +551,7 @@ export function buildBuiltinPropContainer(id: BuiltinPropId, text?: string): Con
     }
 
     case 'tas': {
-      g.arc(0, -16, 12, Math.PI, 0).stroke({ color: 0x5c371f, width: 4.5 });
+      g.moveTo(-12, -16).arc(0, -16, 12, Math.PI, 0).stroke({ color: 0x5c371f, width: 4.5 });
       g.roundRect(-24, -14, 48, 38, 6).fill(0xb97a4a).stroke({ color: 0x171a21, width: 2.2 });
       g.rect(-24, -2, 48, 6).fill(0x8a5832);
       g.rect(-5, -4, 10, 10).fill(0xe5a035).stroke({ color: 0x171a21, width: 1.5 });

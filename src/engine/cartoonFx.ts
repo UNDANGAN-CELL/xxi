@@ -33,14 +33,24 @@ function drawExclamation(g: Graphics, x: number, y: number, scale: number): void
 
 function drawQuestion(g: Graphics, x: number, y: number, scale: number): void {
   const s = scale;
-  // Comic sky-blue "?" outline + bright fill
-  g.arc(x, y - 22 * s, 10 * s, Math.PI * 1.02, Math.PI * 2.18)
+  const ax = x;
+  const ay = y - 22 * s;
+  const r = 10 * s;
+  const a0 = Math.PI * 1.02;
+  const a1 = Math.PI * 2.18;
+  const sx = ax + Math.cos(a0) * r;
+  const sy = ay + Math.sin(a0) * r;
+
+  // Comic sky-blue "?" outline + bright fill (moveTo arc start prevents PixiJS v8 stray line from 0,0)
+  g.moveTo(sx, sy)
+    .arc(ax, ay, r, a0, a1)
     .stroke({ color: 0x171a21, width: 11 * s, cap: 'round' });
   g.moveTo(x + 8.5 * s, y - 16 * s)
     .quadraticCurveTo(x + 1 * s, y - 12 * s, x, y - 4 * s)
     .stroke({ color: 0x171a21, width: 11 * s, cap: 'round' });
 
-  g.arc(x, y - 22 * s, 10 * s, Math.PI * 1.02, Math.PI * 2.18)
+  g.moveTo(sx, sy)
+    .arc(ax, ay, r, a0, a1)
     .stroke({ color: 0x7fd4ff, width: 6 * s, cap: 'round' });
   g.moveTo(x + 8.5 * s, y - 16 * s)
     .quadraticCurveTo(x + 1 * s, y - 12 * s, x, y - 4 * s)
@@ -146,7 +156,7 @@ export function drawActorCartoonFx(
       (7 + puffP * 6) * s,
       Math.max(0, (1 - puffP) * 0.72)
     );
-  } else if (expression === 'afraid' || expression === 'shy' || movement === 'panic_run') {
+  } else if (expression === 'afraid' || expression === 'shy') {
     const dropP = (t * 1.45) % 1;
     drawSweatDrop(
       g,
@@ -184,6 +194,18 @@ export function drawActorCartoonFx(
   } else if (expression === 'proud') {
     drawStar(g, headX - 40 * s, headY - 34 * s, 8.5 * s, 3.5 * s, t * 2.5, 0xffe14d);
     drawStar(g, headX + 42 * s, headY - 12 * s, 6.8 * s, 2.8 * s, -t * 3, 0xfff3a1);
+  }
+
+  // Always show sweat drop during panic_run even when combined with angry/surprised/confused
+  if (movement === 'panic_run' && expression !== 'afraid' && expression !== 'shy') {
+    const dropP = (t * 1.65) % 1;
+    drawSweatDrop(
+      g,
+      headX + 32 * f * s,
+      headY - 24 * s + dropP * 24 * s,
+      0.95 * s,
+      Math.max(0.25, 1 - dropP * 0.65)
+    );
   }
 
   // --- 2. SLEEP ZZZ ---

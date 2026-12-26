@@ -457,25 +457,33 @@ export function playMoodMusic(mood: MoodMusicId, volume?: number): void {
   const now = ctx.currentTime;
 
   if (mood === 'kaget') {
-    // Punchy stinger hit that briefly dips active loop without erasing it!
+    if (baseVolume <= 0.001) return;
+    // Punchy stinger hit that briefly dips active loop without erasing or overriding user volume
     const wasMood = activeMood;
+    const hitVolume = Math.min(1, baseVolume * 1.15);
     if (duckGain) {
       duckGain.gain.cancelScheduledValues(now);
       duckGain.gain.setValueAtTime(1, now);
     }
     out.gain.cancelScheduledValues(now);
-    out.gain.setTargetAtTime(Math.max(baseVolume, 0.42), now, 0.015);
+    out.gain.setTargetAtTime(hitVolume, now, 0.015);
     triggerShockStinger(ctx, out);
     if (wasMood === 'mati' || wasMood === 'kaget') {
       if (stingerOnlyTimer !== null) window.clearTimeout(stingerOnlyTimer);
       stingerOnlyTimer = window.setTimeout(() => {
         stingerOnlyTimer = null;
+        if (busGain) {
+          busGain.gain.setTargetAtTime(baseVolume, ctx.currentTime, 0.12);
+        }
         if (activeMood === 'mati' && duckGain) {
           duckGain.gain.setTargetAtTime(isDucked ? 0.34 : 1, ctx.currentTime, 0.12);
         }
       }, 950);
-    } else if (duckGain) {
-      duckGain.gain.setTargetAtTime(isDucked ? 0.34 : 1, now + 0.85, 0.2);
+    } else {
+      out.gain.setTargetAtTime(baseVolume, now + 0.85, 0.18);
+      if (duckGain) {
+        duckGain.gain.setTargetAtTime(isDucked ? 0.34 : 1, now + 0.85, 0.2);
+      }
     }
     return;
   }
@@ -503,6 +511,7 @@ export function playMoodMusic(mood: MoodMusicId, volume?: number): void {
       clearLoopTimer();
       return;
     }
+    if (ctx.state !== 'running') return;
     playLoopStep(mood, stepIdx, ctx, out);
     stepIdx += 1;
   }, getMoodIntervalMs(mood));

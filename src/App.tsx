@@ -802,6 +802,20 @@ export default function App() {
         };
       };
 
+      if (step.action === 'music') {
+        storySpeechPendingRef.current = false;
+        setMoodMusicDucking(false);
+        if (step.musicMood === 'kaget') {
+          stageRef.current?.triggerImpact('shock');
+        }
+        if (bgmEnabledRef.current) {
+          playMoodMusic(step.musicMood ?? 'mati', bgmVolumeRef.current);
+        } else {
+          stopMoodMusic(0.25);
+        }
+        return;
+      }
+
       // flushSync: hitung tujuan perpindahan SEKARANG, sebelum tweensBox dicek di bawah
       flushSync(() => setProject((curr) => {
         const synced = syncActiveActor(curr);
@@ -825,20 +839,6 @@ export default function App() {
             props: nextProps,
             actors: list,
           };
-        }
-
-        if (step.action === 'music') {
-          storySpeechPendingRef.current = false;
-          setMoodMusicDucking(false);
-          if (step.musicMood === 'kaget') {
-            stageRef.current?.triggerImpact('shock');
-          }
-          if (bgmEnabledRef.current) {
-            playMoodMusic(step.musicMood ?? 'mati', bgmVolumeRef.current);
-          } else {
-            stopMoodMusic(0.25);
-          }
-          return synced;
         }
 
         // Stop previous speech bubbles & talking mouths cleanly

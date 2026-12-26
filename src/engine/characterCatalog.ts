@@ -1017,7 +1017,9 @@ function drawHumanPart(
       }
 
       // Cute subtle nose
-      g.arc(0, -40, 5.5, -0.3, Math.PI + 0.3).stroke({ color: 0xb97c56, width: 2.4, cap: 'round' });
+      g.moveTo(5.5 * Math.cos(-0.3), -40 + 5.5 * Math.sin(-0.3))
+        .arc(0, -40, 5.5, -0.3, Math.PI + 0.3)
+        .stroke({ color: 0xb97c56, width: 2.4, cap: 'round' });
       break;
     }
 
@@ -1188,9 +1190,9 @@ function drawBirdPart(g: Graphics, boneId: BoneId): void {
       // Cream chest feathers
       g.ellipse(0, -34, 34, 48).fill(belly).stroke({ color: ink, width: 2.2 });
       // Soft feather arcs on chest
-      g.arc(-10, -28, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
-      g.arc(10, -28, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
-      g.arc(0, -12, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
+      g.moveTo(-10 + 7 * Math.cos(0.2), -28 + 7 * Math.sin(0.2)).arc(-10, -28, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
+      g.moveTo(10 + 7 * Math.cos(0.2), -28 + 7 * Math.sin(0.2)).arc(10, -28, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
+      g.moveTo(7 * Math.cos(0.2), -12 + 7 * Math.sin(0.2)).arc(0, -12, 7, 0.2, Math.PI - 0.2).stroke({ color: 0xd9bb6f, width: 2 });
       break;
     }
     case 'head': {
@@ -1313,7 +1315,9 @@ function drawFishPart(g: Graphics, boneId: BoneId): void {
         [-16, -12],
         [16, -12],
       ]) {
-        g.arc(sx, sy, 9, 0.2, Math.PI - 0.2).stroke({ color: 0xdf9b55, width: 2.2 });
+        g.moveTo(sx + 9 * Math.cos(0.2), sy + 9 * Math.sin(0.2))
+          .arc(sx, sy, 9, 0.2, Math.PI - 0.2)
+          .stroke({ color: 0xdf9b55, width: 2.2 });
       }
       break;
     }
@@ -1329,8 +1333,12 @@ function drawFishPart(g: Graphics, boneId: BoneId): void {
       // Shiny cream highlight on forehead
       g.ellipse(-18, -74, 18, 10).fill({ color: cream, alpha: 0.72 });
       // Subtle cute gill curves
-      g.arc(-40, -34, 14, -0.7, 0.7).stroke({ color: deep, width: 3, cap: 'round' });
-      g.arc(40, -34, 14, Math.PI - 0.7, Math.PI + 0.7).stroke({ color: deep, width: 3, cap: 'round' });
+      g.moveTo(-40 + 14 * Math.cos(-0.7), -34 + 14 * Math.sin(-0.7))
+        .arc(-40, -34, 14, -0.7, 0.7)
+        .stroke({ color: deep, width: 3, cap: 'round' });
+      g.moveTo(40 + 14 * Math.cos(Math.PI - 0.7), -34 + 14 * Math.sin(Math.PI - 0.7))
+        .arc(40, -34, 14, Math.PI - 0.7, Math.PI + 0.7)
+        .stroke({ color: deep, width: 3, cap: 'round' });
       break;
     }
     case 'leftUpperArm':
@@ -1500,7 +1508,9 @@ function applyCharacter25DVolume(
       g.ellipse(-26, -74, 18, 12).fill({ color: shine, alpha: 0.18 });
       g.ellipse(-34, -56, 7, 5).fill({ color: shine, alpha: 0.22 });
       // Subtle lower-right jaw shading arc
-      g.arc(6, -42, 42, -0.35, 1.35).stroke({ color: shade, width: 10, alpha: 0.09, cap: 'round' });
+      g.moveTo(6 + 42 * Math.cos(-0.35), -42 + 42 * Math.sin(-0.35))
+        .arc(6, -42, 42, -0.35, 1.35)
+        .stroke({ color: shade, width: 10, alpha: 0.09, cap: 'round' });
       break;
     }
     case 'leftUpperArm':
@@ -1730,11 +1740,15 @@ function drawHumanSidePart(
 
       // Side cheek highlight & subtle jawline shading
       g.ellipse(8, -74, 15, 10).fill({ color: 0xfff8e6, alpha: 0.16 });
-      g.arc(-4, -36, 30, 0.85, 2.1).stroke({ color: 0x0b0f18, width: 7, alpha: 0.08, cap: 'round' });
+      g.moveTo(-4 + 30 * Math.cos(0.85), -36 + 30 * Math.sin(0.85))
+        .arc(-4, -36, 30, 0.85, 2.1)
+        .stroke({ color: 0x0b0f18, width: 7, alpha: 0.08, cap: 'round' });
 
       // Single profile ear set toward the back-middle of the head
       g.ellipse(-16, -46, 10, 13).fill(skinShade).stroke({ color: ink, width: 2.6 });
-      g.arc(-16, -46, 5, 1.2, 4.9).stroke({ color: 0xb97c56, width: 1.8, cap: 'round' });
+      g.moveTo(-16 + 5 * Math.cos(1.2), -46 + 5 * Math.sin(1.2))
+        .arc(-16, -46, 5, 1.2, 4.9)
+        .stroke({ color: 0xb97c56, width: 1.8, cap: 'round' });
 
       // Side-profile hair & hats matching every single character style
       if (style === 'sunny') {
@@ -2145,13 +2159,17 @@ function drawFishSidePart(g: Graphics, boneId: BoneId): void {
         [8, -42],
         [-2, -24],
       ]) {
-        g.arc(sx, sy, 8.5, 0.2, Math.PI - 0.2).stroke({ color: 0xdf9b55, width: 2.2 });
+        g.moveTo(sx + 8.5 * Math.cos(0.2), sy + 8.5 * Math.sin(0.2))
+          .arc(sx, sy, 8.5, 0.2, Math.PI - 0.2)
+          .stroke({ color: 0xdf9b55, width: 2.2 });
       }
       break;
     case 'head':
       g.ellipse(8, -44, 52, 46).fill(orange).stroke({ color: ink, width: 3.2 });
       g.ellipse(-4, -68, 18, 9).fill({ color: cream, alpha: 0.72 });
-      g.arc(-18, -32, 16, Math.PI - 0.7, Math.PI + 0.7).stroke({ color: deep, width: 3, cap: 'round' });
+      g.moveTo(-18 + 16 * Math.cos(Math.PI - 0.7), -32 + 16 * Math.sin(Math.PI - 0.7))
+        .arc(-18, -32, 16, Math.PI - 0.7, Math.PI + 0.7)
+        .stroke({ color: deep, width: 3, cap: 'round' });
       break;
     case 'leftUpperArm':
     case 'rightUpperArm':
