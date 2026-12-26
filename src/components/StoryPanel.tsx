@@ -10,6 +10,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Volume2,
@@ -29,7 +30,15 @@ import {
 import { BACKGROUND_PRESETS } from '../engine/backgrounds';
 import { BUILTIN_PROPS, getBuiltinPropMeta } from '../engine/propsCatalog';
 import { TTS_VOICES, VoiceContext, VoiceRow, getDefaultTtsVoice } from './VoiceRow';
-import { VOICE_EFFECTS, effectRate, type VoiceEffectId } from '../engine/voiceAudio';
+import {
+  DEFAULT_VOICE_TUNING,
+  VOICE_EFFECTS,
+  VOICE_TUNING_PRESETS,
+  getCombinedPlaybackRate,
+  isDefaultVoiceTuning,
+  normalizeVoiceTuning,
+  type VoiceEffectId,
+} from '../engine/voiceAudio';
 import { EXPRESSION_META, MOVEMENT_META } from '../engine/animations';
 import {
   DEFAULT_SAMPLE_STORY,
@@ -41,6 +50,10 @@ import {
   STORY_ACTION_OPTIONS,
   STORY_SPEED_PRESETS,
 } from '../engine/storyScript';
+import {
+  getEasingForAction,
+  getTransitionDurationForStep,
+} from '../engine/timeline';
 
 interface StoryPanelProps {
   characters: CharacterAsset[];
@@ -61,6 +74,7 @@ interface StoryPanelProps {
   onStopReset: () => void;
   onNewVideo: () => void;
   onJumpToStep: (index: number) => void;
+  onSyncTimeline?: (steps: StoryStep[]) => void;
 }
 
 export const StoryPanel: React.FC<StoryPanelProps> = ({
@@ -82,10 +96,12 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
   onStopReset,
   onNewVideo,
   onJumpToStep,
+  onSyncTimeline,
 }) => {
   const voice = useContext(VoiceContext);
   const [formOpen, setFormOpen] = useState(false);
   const [promptMasterOpen, setPromptMasterOpen] = useState(false);
+  const [openTuningCharId, setOpenTuningCharId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [actorId, setActorId] = useState<string>(
     activeCharacterId || characters[0]?.id || ''
@@ -110,31 +126,34 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
   const handleParseText = () => {
     const parsed = parseStoryScript(rawText, characters, activeCharacterId);
     const unused = [...steps];
-    onStepsChange(
-      parsed.map((p) => {
-        const i = unused.findIndex((s) =>
-          p.action === 'talk'
-            ? s.action === 'talk' &&
-              s.actorCharacterId === p.actorCharacterId &&
-              s.dialogue === p.dialogue
-            : s.action === p.action &&
-              s.actorCharacterId === p.actorCharacterId &&
-              (s.rawText ?? '') === (p.rawText ?? '')
-        );
-        if (i < 0) return p;
-        const [old] = unused.splice(i, 1);
-        return {
-          ...p,
-          audioDataUrl: p.action === 'talk' ? old.audioDataUrl : undefined,
-          audioDurationSec: p.action === 'talk' ? old.audioDurationSec : undefined,
-          audioSource: p.action === 'talk' ? old.audioSource : undefined,
-          durationSec:
-            p.action === 'talk' && old.audioDurationSec ? old.durationSec : p.durationSec,
-          sceneBreakBefore: old.sceneBreakBefore,
-          subtitleText: p.action === 'talk' ? old.subtitleText : undefined,
-        };
-      })
-    );
+    const merged = parsed.map((p) => {
+      const i = unused.findIndex((s) =>
+        p.action === 'talk'
+          ? s.action === 'talk' &&
+            s.actorCharacterId === p.actorCharacterId &&
+            s.dialogue === p.dialogue
+          : s.action === 'background'
+          ? s.action === 'background' &&
+            s.backgroundPreset === p.backgroundPreset
+          : s.action === p.action &&
+            s.actorCharacterId === p.actorCharacterId &&
+            (s.rawText ?? '') === (p.rawText ?? '')
+      );
+      if (i < 0) return p;
+      const [old] = unused.splice(i, 1);
+      return {
+        ...p,
+        audioDataUrl: p.action === 'talk' ? old.audioDataUrl : undefined,
+        audioDurationSec: p.action === 'talk' ? old.audioDurationSec : undefined,
+        audioSource: p.action === 'talk' ? old.audioSource : undefined,
+        durationSec:
+          p.action === 'talk' && old.audioDurationSec ? old.durationSec : p.durationSec,
+        sceneBreakBefore: old.sceneBreakBefore,
+        subtitleText: p.action === 'talk' ? old.subtitleText : undefined,
+      };
+    });
+    onStepsChange(merged);
+    onSyncTimeline?.(merged);
   };
 
   const handleLoadSample = () => {
@@ -145,6 +164,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
       activeCharacterId
     );
     onStepsChange(parsed);
+    onSyncTimeline?.(parsed);
   };
 
   const openNewForm = () => {
@@ -242,6 +262,28 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
             movement: action === 'action' || action === 'talk' ? movement : undefined,
           })
         : Math.max(0.5, Math.min(15, Number(manualDuration) || 2)),
+      transitionDurationSec: getTransitionDurationForStep({
+        action,
+        movement: action === 'action' || action === 'talk' ? movement : undefined,
+        propAction:
+          action === 'prop-use'
+            ? getBuiltinPropMeta(propId)?.defaultMode ?? 'place'
+            : action === 'prop-leave'
+            ? 'drop'
+            : undefined,
+        durationSec: autoDuration
+          ? estimateStepDuration({
+              action,
+              dialogue: action === 'talk' ? cleanDialogue || 'Halo!' : undefined,
+              movement: action === 'action' || action === 'talk' ? movement : undefined,
+            })
+          : Math.max(0.5, Math.min(15, Number(manualDuration) || 2)),
+      }),
+      transitionEasing: getEasingForAction(
+        action,
+        action === 'action' || action === 'talk' ? movement : undefined,
+        action === 'expression' || action === 'talk' ? expression : undefined
+      ),
       recognized: true,
     };
 
@@ -257,8 +299,9 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
       baseStep.audioSource = previous.audioSource;
       if (autoDuration && previous.audioDurationSec && previous.audioDurationSec > 0) {
         const activeEffect = voice?.effects[actorChar.id] ?? 'normal';
+        const activeTuning = voice?.tuning?.[actorChar.id];
         baseStep.durationSec = Number(
-          (previous.audioDurationSec / effectRate(activeEffect) + 0.15).toFixed(1)
+          (previous.audioDurationSec / getCombinedPlaybackRate(activeEffect, activeTuning) + 0.15).toFixed(1)
         );
       }
     }
@@ -652,44 +695,204 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
                 </h3>
                 <span className="text-[9px] text-[#8D96A5]">Konsisten</span>
               </div>
-              <div className="space-y-1.5">
-                {castEntries.map(([charId, label]) => (
-                  <div key={charId} className="space-y-1">
-                    <div className="text-[10px] font-medium text-[#C8CFD9] truncate">
-                      {label}
+              <div className="space-y-2">
+                {castEntries.map(([charId, label]) => {
+                  const charTuning = normalizeVoiceTuning(voice.tuning?.[charId]);
+                  const isCustom = !isDefaultVoiceTuning(charTuning);
+                  const isOpen = openTuningCharId === charId;
+                  return (
+                    <div key={charId} className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="text-[10px] font-medium text-[#C8CFD9] truncate">
+                          {label}
+                        </div>
+                        {isCustom && (
+                          <span className="text-[9px] text-[#E5A035] font-mono shrink-0">
+                            {charTuning.pitchSemitones >= 0 ? `+${charTuning.pitchSemitones}` : charTuning.pitchSemitones}st · {charTuning.speed.toFixed(2)}×
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <select
+                          value={voice.ttsVoices?.[charId] ?? getDefaultTtsVoice(charId, label)}
+                          onChange={(e) =>
+                            voice.setTtsVoice?.(charId, e.target.value as TtsVoiceId)
+                          }
+                          className="min-w-0 flex-1 bg-[#181B21] border border-[#2A303B] rounded text-[10px] text-[#E6E9EF] py-0.5 px-1"
+                          title={`Suara AI tetap untuk ${label}`}
+                        >
+                          {TTS_VOICES.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={voice.effects[charId] ?? 'normal'}
+                          onChange={(e) =>
+                            voice.setEffect(charId, e.target.value as VoiceEffectId)
+                          }
+                          className="min-w-0 flex-1 bg-[#181B21] border border-[#2A303B] rounded text-[10px] text-[#E6E9EF] py-0.5 px-1"
+                          title={`Efek suara tetap untuk ${label}`}
+                        >
+                          {VOICE_EFFECTS.map((ef) => (
+                            <option key={ef.id} value={ef.id}>
+                              {ef.label}
+                            </option>
+                          ))}
+                        </select>
+                        {voice.setTuning && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenTuningCharId(isOpen ? null : charId)}
+                            className={`p-1 rounded border cursor-pointer shrink-0 transition-colors ${
+                              isOpen || isCustom
+                                ? 'bg-[#E5A035]/15 border-[#E5A035]/70 text-[#E5A035]'
+                                : 'bg-[#181B21] border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
+                            }`}
+                            title={`Atur nada, kecepatan & bass/cempreng untuk ${label}`}
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                          </button>
+                        )}
+                        {voice.previewVoice && (
+                          <button
+                            type="button"
+                            onClick={() => voice.previewVoice?.(charId, label)}
+                            className="p-1 rounded border bg-[#181B21] border-[#2A303B] text-[#8DBBFF] hover:text-white cursor-pointer shrink-0"
+                            title={`Tes suara ${label}`}
+                          >
+                            <Play className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+
+                      {isOpen && voice.setTuning && (
+                        <div className="rounded border border-[#2F3947] bg-[#171B22] p-2 space-y-2 mt-1">
+                          <div className="flex flex-wrap gap-1">
+                            {VOICE_TUNING_PRESETS.map((preset) => {
+                              const activePreset =
+                                charTuning.pitchSemitones === preset.tuning.pitchSemitones &&
+                                Math.abs(charTuning.speed - preset.tuning.speed) < 0.02 &&
+                                charTuning.tone === preset.tuning.tone;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => {
+                                    voice.setTuning?.(charId, { ...preset.tuning });
+                                    voice.previewVoice?.(charId, label, preset.tuning);
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium border cursor-pointer transition-colors ${
+                                    activePreset
+                                      ? 'bg-[#E5A035] border-[#E5A035] text-[#121418]'
+                                      : 'bg-[#121418] border-[#2A303B] text-[#C8CFD9] hover:border-[#4A90D9]'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="block space-y-0.5">
+                              <div className="flex items-center justify-between text-[9.5px] text-[#8D96A5]">
+                                <span>Nada (Ngebass ↔ Cempreng)</span>
+                                <span className="font-mono text-[#E6E9EF]">
+                                  {charTuning.pitchSemitones > 0
+                                    ? `+${charTuning.pitchSemitones}`
+                                    : charTuning.pitchSemitones}
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={-12}
+                                max={12}
+                                step={1}
+                                value={charTuning.pitchSemitones}
+                                onChange={(e) =>
+                                  voice.setTuning?.(charId, {
+                                    ...charTuning,
+                                    pitchSemitones: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[#E5A035] h-1.5 cursor-pointer"
+                              />
+                            </label>
+
+                            <label className="block space-y-0.5">
+                              <div className="flex items-center justify-between text-[9.5px] text-[#8D96A5]">
+                                <span>Kecepatan Bicara</span>
+                                <span className="font-mono text-[#E6E9EF]">
+                                  {charTuning.speed.toFixed(2)}×
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0.7}
+                                max={1.5}
+                                step={0.02}
+                                value={charTuning.speed}
+                                onChange={(e) =>
+                                  voice.setTuning?.(charId, {
+                                    ...charTuning,
+                                    speed: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[#4A90D9] h-1.5 cursor-pointer"
+                              />
+                            </label>
+
+                            <label className="block space-y-0.5">
+                              <div className="flex items-center justify-between text-[9.5px] text-[#8D96A5]">
+                                <span>Tone (Bass Tebal ↔ Nyaring)</span>
+                                <span className="font-mono text-[#E6E9EF]">
+                                  {charTuning.tone > 0 ? `+${charTuning.tone}` : charTuning.tone}
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={-10}
+                                max={10}
+                                step={1}
+                                value={charTuning.tone}
+                                onChange={(e) =>
+                                  voice.setTuning?.(charId, {
+                                    ...charTuning,
+                                    tone: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[#6CC4A1] h-1.5 cursor-pointer"
+                              />
+                            </label>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => voice.setTuning?.(charId, { ...DEFAULT_VOICE_TUNING })}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#121418] hover:bg-[#232833] border border-[#2A303B] text-[9.5px] text-[#8D96A5] hover:text-[#E6E9EF] cursor-pointer"
+                            >
+                              <RotateCcw className="w-2.5 h-2.5" />
+                              <span>Reset</span>
+                            </button>
+                            {voice.previewVoice && (
+                              <button
+                                type="button"
+                                onClick={() => voice.previewVoice?.(charId, label)}
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#2869A8] hover:bg-[#347DBF] text-white text-[9.5px] font-semibold cursor-pointer"
+                              >
+                                <Play className="w-2.5 h-2.5" />
+                                <span>Tes Suara</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={voice.ttsVoices?.[charId] ?? getDefaultTtsVoice(charId, label)}
-                        onChange={(e) =>
-                          voice.setTtsVoice?.(charId, e.target.value as TtsVoiceId)
-                        }
-                        className="min-w-0 flex-1 bg-[#181B21] border border-[#2A303B] rounded text-[10px] text-[#E6E9EF] py-0.5 px-1"
-                        title={`Suara AI tetap untuk ${label}`}
-                      >
-                        {TTS_VOICES.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={voice.effects[charId] ?? 'normal'}
-                        onChange={(e) =>
-                          voice.setEffect(charId, e.target.value as VoiceEffectId)
-                        }
-                        className="min-w-0 flex-1 bg-[#181B21] border border-[#2A303B] rounded text-[10px] text-[#E6E9EF] py-0.5 px-1"
-                        title={`Efek suara tetap untuk ${label}`}
-                      >
-                        {VOICE_EFFECTS.map((ef) => (
-                          <option key={ef.id} value={ef.id}>
-                            {ef.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -727,6 +930,16 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
                 const isWarn = step.recognized === false;
                 const startsScene = idx === 0 || !!step.sceneBreakBefore;
                 const sceneNo = sceneNumberAt(idx);
+                const startSec =
+                  steps
+                    .slice(0, idx)
+                    .reduce((sum, prev) => sum + prev.durationSec, 0) / safeSpeed;
+                const endSec = startSec + step.durationSec / safeSpeed;
+                const transDur =
+                  step.transitionDurationSec ?? getTransitionDurationForStep(step);
+                const transEase =
+                  step.transitionEasing ??
+                  getEasingForAction(step.action, step.movement, step.expression);
                 return (
                   <React.Fragment key={step.id}>
                   {startsScene && (
@@ -756,7 +969,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span
                             className={`text-[10px] font-bold tabular-nums shrink-0 ${
                               isActive ? 'text-[#E5A035]' : 'text-[#8D96A5]'
@@ -767,13 +980,16 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
                           <span className="text-xs font-semibold text-[#E6E9EF] truncate">
                             {step.action === 'background' ? 'Latar Belakang' : step.actorLabel}
                           </span>
-                          <span className="text-[10px] text-[#8D96A5] tabular-nums shrink-0">
-                            · {(step.durationSec / safeSpeed).toFixed(1)}d
+                          <span className="text-[10px] text-[#8D96A5] font-mono tabular-nums shrink-0">
+                            {startSec.toFixed(1)}–{endSec.toFixed(1)}d
                           </span>
                         </div>
                         <p className="text-[11px] text-[#C8CFD9] leading-snug break-words">
                           {formatStoryStepSummary(step)}
                         </p>
+                        <div className="text-[9.5px] font-mono text-[#7BB6F0]/85 tabular-nums">
+                          transisi {transDur.toFixed(2)}d · {transEase}
+                        </div>
                         {step.subtitleText && (
                           <p className="text-[10px] text-[#7BB6F0] leading-snug break-words">
                             Subtitle: {step.subtitleText}

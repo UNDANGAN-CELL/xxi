@@ -8,6 +8,7 @@ import {
 } from '../types/puppet';
 import { BACKGROUND_PRESETS } from './backgrounds';
 import { getBuiltinPropMeta, matchBuiltinProp } from './propsCatalog';
+import { getEasingForAction, getTransitionDurationForStep } from './timeline';
 
 export const DEFAULT_SAMPLE_STORY = `Budi mendekati Sapi Moli
 Budi: "Halo Sapi Moli, sedang apa di sini?"
@@ -791,7 +792,14 @@ export function parseStoryScript(
     lastActor = actor;
   }
 
-  return steps;
+  return steps.map((step) => ({
+    ...step,
+    transitionDurationSec:
+      step.transitionDurationSec ?? getTransitionDurationForStep(step),
+    transitionEasing:
+      step.transitionEasing ??
+      getEasingForAction(step.action, step.movement, step.expression),
+  }));
 }
 
 const MOVEMENT_LABEL: Record<MovementId, string> = {

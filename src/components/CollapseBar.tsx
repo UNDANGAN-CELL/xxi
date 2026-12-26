@@ -23,7 +23,14 @@ export function CollapseBar({ label, open, onToggle, side, children }: Props) {
       >
         {open ? '▾' : '▸'} {label}
       </button>
-      {open && children}
+      {open &&
+        (left ? (
+          children
+        ) : (
+          <div className="max-h-[42vh] overflow-y-auto min-h-0 flex flex-col">
+            {children}
+          </div>
+        ))}
     </div>
   );
 }

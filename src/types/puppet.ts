@@ -141,7 +141,13 @@ export interface StageProp {
   attachMode?: 'ride' | 'sit' | 'hold';
 }
 
-export type EasingType = 'linear' | 'easeInOut' | 'smooth';
+export type EasingType =
+  | 'linear'
+  | 'easeInOut'
+  | 'smooth'
+  | 'power2.out'
+  | 'back.out'
+  | 'elastic.out';
 
 export type StudioMode = 'stage' | 'prepare';
 
@@ -315,15 +321,44 @@ export interface StoryStep {
   sceneBreakBefore?: boolean;
   /** Teks subtitle opsional; jika kosong, gunakan dialog. */
   subtitleText?: string;
+  /** Durasi transisi masuk adegan (detik) untuk kurva easing. */
+  transitionDurationSec?: number;
+  /** Kurva easing transisi adegan (power2.out, back.out, elastic.out, dll). */
+  transitionEasing?: EasingType;
 }
 
 export type TtsVoiceId = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
 
 export type AspectRatio = '16:9' | '9:16';
 
+export type AudioSegmentKind = 'dialogue' | 'music' | 'sfx' | 'silence';
+
+export interface AudioSyncSegment {
+  id: string;
+  start: number;
+  end: number;
+  kind: AudioSegmentKind;
+  speaker?: string;
+  actorCharacterId?: string;
+  text?: string;
+  event?: string;
+  emotion?: string;
+  visual?: string;
+}
+
+export interface VoiceTuning {
+  /** Geser nada dalam semitone: -12 (sangat ngebass) s.d. +12 (sangat cempreng/bocil). */
+  pitchSemitones: number;
+  /** Kecepatan bicara: 0.7 s.d. 1.5 (1 = normal). */
+  speed: number;
+  /** Karakter tone EQ: -10 (bass tebal) s.d. +10 (nyaring/cempreng). */
+  tone: number;
+}
+
 export interface StudioProject {
   aspectRatio?: AspectRatio;
   voiceEffects?: Record<string, import('../engine/voiceAudio').VoiceEffectId>;
+  voiceTuning?: Record<string, VoiceTuning>;
   ttsVoices?: Record<string, TtsVoiceId>;
   id: string;
   name: string;
@@ -350,6 +385,18 @@ export interface StudioProject {
   fullAudioDataUrl?: string;
   fullAudioName?: string;
   fullAudioDurationSec?: number;
+  /** Segmen timestamp hasil AI/deteksi lokal yang terkunci ke Audio Full. */
+  audioSyncSegments?: AudioSyncSegment[];
+  audioSyncSummary?: string;
+  audioSyncNotes?: string[];
+  /** Jika aktif, pemutaran timeline & ekspor video mengikuti jam Audio Full. */
+  audioSyncEnabled?: boolean;
+  /** Tampilkan subtitle dialog langsung pada layar video (preview & ekspor). */
+  showVideoSubtitles?: boolean;
+  /** Sertakan label efek suara/musik seperti [tepuk tangan] di subtitle video. */
+  showSfxSubtitles?: boolean;
+  /** Fokus kamera 2.5D otomatis (zoom-in & pan halus ke karakter yang aktif/berbicara). */
+  autoCameraFocus?: boolean;
   updatedAt: number;
 }
 
@@ -379,6 +426,7 @@ export interface HistorySnapshot {
   activeActorId?: string;
   aspectRatio?: AspectRatio;
   voiceEffects?: Record<string, import('../engine/voiceAudio').VoiceEffectId>;
+  voiceTuning?: Record<string, VoiceTuning>;
   ttsVoices?: Record<string, TtsVoiceId>;
   storyRawText?: string;
   storySteps?: StoryStep[];

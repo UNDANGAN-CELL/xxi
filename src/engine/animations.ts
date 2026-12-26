@@ -362,25 +362,101 @@ export interface FaceExpressionState {
   showBlush: boolean;
 }
 
+export interface BlinkState {
+  nextBlinkAt: number;
+  blinkStartAt: number;
+  blinkDuration: number;
+}
+
+export function createBlinkState(initialTime = 0): BlinkState {
+  return {
+    nextBlinkAt: initialTime + 2 + Math.random() * 3,
+    blinkStartAt: -1,
+    blinkDuration: 0.14,
+  };
+}
+
+/**
+ * Per-actor randomized blink timer (2–5 seconds interval).
+ */
+export function updateBlinkState(state: BlinkState, elapsedTime: number): number {
+  if (state.blinkStartAt < 0 && elapsedTime >= state.nextBlinkAt) {
+    state.blinkStartAt = elapsedTime;
+    state.blinkDuration = 0.12 + Math.random() * 0.06;
+  }
+  if (state.blinkStartAt >= 0) {
+    const progress =
+      (elapsedTime - state.blinkStartAt) / Math.max(0.05, state.blinkDuration);
+    if (progress >= 1) {
+      state.blinkStartAt = -1;
+      state.nextBlinkAt = elapsedTime + 2 + Math.random() * 3;
+      return 1;
+    }
+    return Math.max(0.06, Math.abs(progress * 2 - 1));
+  }
+  return 1;
+}
+
+export interface TalkMicroMotion {
+  bounceY: number;
+  headTiltDeg: number;
+  mouthLevel: number;
+}
+
+/**
+ * Soft vertical talk-bounce and alternating 3–5 degree head tilt during dialogue turns.
+ */
+export function evaluateTalkMicroMotion(
+  elapsedTime: number,
+  voiceLevel?: number | null
+): TalkMicroMotion {
+  const level =
+    voiceLevel ??
+    Math.abs(Math.sin(elapsedTime * 11.5)) * 0.58 +
+      Math.abs(Math.sin(elapsedTime * 17.3)) * 0.42;
+  const clampedLevel = Math.max(0, Math.min(1, level));
+  const bounceWave = Math.abs(Math.sin(elapsedTime * 7.8));
+  const bounceY = -(bounceWave * (2.6 + clampedLevel * 4.2));
+  const tiltAmp = 3.2 + clampedLevel * 1.8; // 3.2° – 5.0°
+  const headTiltDeg = Math.sin(elapsedTime * 2.7) * tiltAmp;
+  return { bounceY, headTiltDeg, mouthLevel: clampedLevel };
+}
+
 /**
  * Computes animated facial expression parameters for any expression mode.
  */
 export function evaluateFaceExpression(
   expression: ExpressionId,
   elapsedTime: number,
-  isTalking = false
+  isTalking = false,
+  blinkOpenOverride?: number
 ): FaceExpressionState {
   if (isTalking && expression !== 'talking') {
-    const mood = evaluateFaceExpression(expression, elapsedTime);
-    const speech = evaluateFaceExpression('talking', elapsedTime);
+    const mood = evaluateFaceExpression(
+      expression,
+      elapsedTime,
+      false,
+      blinkOpenOverride
+    );
+    const speech = evaluateFaceExpression(
+      'talking',
+      elapsedTime,
+      false,
+      blinkOpenOverride
+    );
     return { ...mood, mouthOpen: getVoiceLevel() ?? speech.mouthOpen };
   }
-  // Subtle natural blink every ~3.6 seconds when eyes are otherwise open
-  const blinkPhase = elapsedTime % 3.6;
-  const autoBlink =
-    blinkPhase > 3.44 && blinkPhase < 3.58
-      ? Math.max(0.08, Math.abs((blinkPhase - 3.51) / 0.07))
-      : 1;
+  // Natural randomized blink every 2–5 seconds (when per-actor override supplied), else fallback modulo
+  let autoBlink = 1;
+  if (blinkOpenOverride !== undefined) {
+    autoBlink = blinkOpenOverride;
+  } else {
+    const blinkPhase = elapsedTime % 3.6;
+    autoBlink =
+      blinkPhase > 3.44 && blinkPhase < 3.58
+        ? Math.max(0.08, Math.abs((blinkPhase - 3.51) / 0.07))
+        : 1;
+  }
 
   switch (expression) {
     case 'neutral':

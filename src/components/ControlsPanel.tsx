@@ -53,6 +53,7 @@ interface ControlsPanelProps {
   onStoryStopReset: () => void;
   onNewVideo: () => void;
   onStoryJumpToStep: (index: number) => void;
+  onSyncStoryTimeline?: (steps: StoryStep[]) => void;
   voiceEnabled: boolean;
   onToggleVoice: () => void;
   onSpeakNow: (text: string) => void;
@@ -113,6 +114,7 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
   onStoryStopReset,
   onNewVideo,
   onStoryJumpToStep,
+  onSyncStoryTimeline,
   voiceEnabled,
   onToggleVoice,
   onSpeakNow,
@@ -211,6 +213,7 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
             onStopReset={onStoryStopReset}
             onNewVideo={onNewVideo}
             onJumpToStep={onStoryJumpToStep}
+            onSyncTimeline={onSyncStoryTimeline}
           />
         </div>
       ) : (

@@ -1,6 +1,46 @@
-/** Rekaman suara: pemutaran dengan efek, gerak mulut, dan jalur audio untuk ekspor. */
+import type { VoiceTuning } from '../types/puppet';
+
+/** Rekaman suara: pemutaran dengan efek, nada/kecepatan/tone kustom, gerak mulut, dan jalur ekspor. */
 export type VoiceEffectId =
   | 'normal' | 'anak' | 'raksasa' | 'kakek' | 'robot' | 'monster' | 'gema';
+
+export const DEFAULT_VOICE_TUNING: VoiceTuning = {
+  pitchSemitones: 0,
+  speed: 1,
+  tone: 0,
+};
+
+export interface VoiceTuningPreset {
+  id: string;
+  label: string;
+  tuning: VoiceTuning;
+}
+
+export const VOICE_TUNING_PRESETS: VoiceTuningPreset[] = [
+  { id: 'asli', label: 'Asli', tuning: { pitchSemitones: 0, speed: 1, tone: 0 } },
+  { id: 'bocil', label: 'Bocil', tuning: { pitchSemitones: 5, speed: 0.92, tone: 4 } },
+  { id: 'cempreng', label: 'Cempreng', tuning: { pitchSemitones: 7, speed: 0.95, tone: 8 } },
+  { id: 'ngebass', label: 'Ngebass', tuning: { pitchSemitones: -4, speed: 1.05, tone: -8 } },
+  { id: 'kakek', label: 'Kakek', tuning: { pitchSemitones: -2, speed: 0.86, tone: -3 } },
+  { id: 'raksasa', label: 'Raksasa', tuning: { pitchSemitones: -7, speed: 1.08, tone: -9 } },
+  { id: 'lucu', label: 'Lucu', tuning: { pitchSemitones: 9, speed: 0.88, tone: 6 } },
+];
+
+export function normalizeVoiceTuning(tuning?: Partial<VoiceTuning>): VoiceTuning {
+  const pitchRaw = Number(tuning?.pitchSemitones);
+  const speedRaw = Number(tuning?.speed);
+  const toneRaw = Number(tuning?.tone);
+  return {
+    pitchSemitones: Number.isFinite(pitchRaw) ? Math.max(-12, Math.min(12, Math.round(pitchRaw))) : 0,
+    speed: Number.isFinite(speedRaw) ? Math.max(0.7, Math.min(1.5, Number(speedRaw.toFixed(2)))) : 1,
+    tone: Number.isFinite(toneRaw) ? Math.max(-10, Math.min(10, Math.round(toneRaw))) : 0,
+  };
+}
+
+export function isDefaultVoiceTuning(tuning?: Partial<VoiceTuning>): boolean {
+  const t = normalizeVoiceTuning(tuning);
+  return t.pitchSemitones === 0 && Math.abs(t.speed - 1) < 0.01 && t.tone === 0;
+}
 
 export const VOICE_EFFECTS: Array<{ id: VoiceEffectId; label: string; rate: number }> = [
   { id: 'normal', label: 'Asli', rate: 1 },
@@ -16,6 +56,16 @@ export function effectRate(effect: VoiceEffectId = 'normal'): number {
   return VOICE_EFFECTS.find((e) => e.id === effect)?.rate ?? 1;
 }
 
+export function getCombinedPlaybackRate(
+  effect: VoiceEffectId = 'normal',
+  tuning?: Partial<VoiceTuning>
+): number {
+  const t = normalizeVoiceTuning(tuning);
+  const pitchRatio = Math.pow(2, t.pitchSemitones / 12);
+  const combined = effectRate(effect) * t.speed * pitchRatio;
+  return Math.max(0.45, Math.min(2.6, combined));
+}
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let speakers: GainNode | null = null;
@@ -23,6 +73,9 @@ let analyser: AnalyserNode | null = null;
 let exportDest: MediaStreamAudioDestinationNode | null = null;
 let active: { stop: () => void } | null = null;
 let fullTrackSource: AudioBufferSourceNode | null = null;
+let fullTrackStartCtxTime = 0;
+let fullTrackOffsetSec = 0;
+let fullTrackDurationSec = 0;
 let token = 0;
 const cache = new Map<string, AudioBuffer>();
 
@@ -64,7 +117,8 @@ export function playClip(
   dataUrl: string,
   effect: VoiceEffectId = 'normal',
   audible = true,
-  speed = 1
+  speed = 1,
+  tuning?: Partial<VoiceTuning>
 ): void {
   stopClip();
   const mine = token;
@@ -75,10 +129,32 @@ export function playClip(
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const safeSpeed = Number.isFinite(speed) ? Math.max(0.5, Math.min(3, speed)) : 1;
-    source.playbackRate.value = effectRate(effect) * safeSpeed;
+    const normTuning = normalizeVoiceTuning(tuning);
+    source.playbackRate.value = Math.max(
+      0.45,
+      Math.min(3, getCombinedPlaybackRate(effect, normTuning) * safeSpeed)
+    );
     const extras: OscillatorNode[] = [];
     const nodesToDisconnect: AudioNode[] = [];
     let out: AudioNode = source;
+
+    // 2-band EQ Tone: negatif = Bass tebal (ngebass), positif = Treble nyaring (cempreng)
+    if (normTuning.tone !== 0) {
+      const lowShelf = ctx.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.value = 240;
+      lowShelf.gain.value = -normTuning.tone * 1.15;
+
+      const highShelf = ctx.createBiquadFilter();
+      highShelf.type = 'highshelf';
+      highShelf.frequency.value = 2600;
+      highShelf.gain.value = normTuning.tone * 1.15;
+
+      out.connect(lowShelf);
+      lowShelf.connect(highShelf);
+      nodesToDisconnect.push(lowShelf, highShelf);
+      out = highShelf;
+    }
 
     if (effect === 'robot' || effect === 'kakek') {
       const gain = ctx.createGain();
@@ -159,14 +235,17 @@ export function playClip(
   else void loadClip(dataUrl).then(start).catch(() => {});
 }
 
-/** Bukaan mulut 0..1 dari volume rekaman; null bila tidak ada rekaman yang diputar. */
+/** Bukaan mulut 0..1 dari volume rekaman/Audio Full; null bila tidak ada audio aktif. */
 export function getVoiceLevel(): number | null {
-  if (!active || !analyser) return null;
+  if ((!active && !fullTrackSource) || !analyser) return null;
   const data = new Uint8Array(analyser.fftSize);
   analyser.getByteTimeDomainData(data);
   let sum = 0;
   for (const v of data) sum += ((v - 128) / 128) ** 2;
-  return Math.min(1, Math.sqrt(sum / data.length) * 6);
+  const rms = Math.sqrt(sum / data.length);
+  // Noise gate halus agar mulut menutup rapat saat jeda diam.
+  if (rms < 0.018) return 0;
+  return Math.min(1, (rms - 0.018) * 7.2);
 }
 
 export function startAudioCapture(): MediaStream {
@@ -181,24 +260,53 @@ export function stopAudioCapture(): void {
   exportDest = null;
 }
 
-
 /** Putar satu audio utuh melalui jalur master agar ikut tertangkap saat ekspor video. */
-export async function playFullTrack(dataUrl: string): Promise<void> {
+export async function playFullTrack(dataUrl: string, offsetSec = 0): Promise<void> {
   stopFullTrack();
   const buffer = await loadClip(dataUrl);
-  const { ctx, master } = graph();
+  const { ctx, master, speakers } = graph();
+  speakers.gain.value = 1;
   await ctx.resume();
+  const safeOffset = Number.isFinite(offsetSec)
+    ? Math.max(0, Math.min(Math.max(0, buffer.duration - 0.05), offsetSec))
+    : 0;
+  if (safeOffset >= buffer.duration - 0.05) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.connect(master);
   fullTrackSource = source;
-  source.onended = () => { if (fullTrackSource === source) fullTrackSource = null; };
-  source.start();
+  fullTrackOffsetSec = safeOffset;
+  fullTrackDurationSec = buffer.duration;
+  fullTrackStartCtxTime = ctx.currentTime;
+  source.onended = () => {
+    if (fullTrackSource === source) {
+      fullTrackSource = null;
+      fullTrackStartCtxTime = 0;
+      fullTrackOffsetSec = 0;
+      fullTrackDurationSec = 0;
+    }
+  };
+  source.start(0, safeOffset);
 }
 
 export function stopFullTrack(): void {
   if (!fullTrackSource) return;
   try { fullTrackSource.stop(); } catch { /* sudah berhenti */ }
-  fullTrackSource.disconnect();
+  try { fullTrackSource.disconnect(); } catch { /* sudah terputus */ }
   fullTrackSource = null;
+  fullTrackStartCtxTime = 0;
+  fullTrackOffsetSec = 0;
+  fullTrackDurationSec = 0;
+}
+
+/** Posisi detik akurat dari AudioContext saat Audio Full sedang diputar (master clock). */
+export function getFullTrackTime(): number | null {
+  if (!fullTrackSource || !ctx) return null;
+  const elapsed = Math.max(0, ctx.currentTime - fullTrackStartCtxTime);
+  const pos = fullTrackOffsetSec + elapsed;
+  return fullTrackDurationSec > 0 ? Math.min(fullTrackDurationSec, pos) : pos;
+}
+
+export function isFullTrackPlaying(): boolean {
+  return Boolean(fullTrackSource);
 }

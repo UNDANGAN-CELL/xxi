@@ -7,20 +7,24 @@ import {
   useState,
 } from 'react';
 import { Loader2, Mic, Play, Sparkles, Square, Trash2, Upload } from 'lucide-react';
-import type { ExpressionId, StoryStep, TtsVoiceId } from '../types/puppet';
+import type { StoryStep, TtsVoiceId, VoiceTuning } from '../types/puppet';
 import {
   VOICE_EFFECTS,
   VoiceEffectId,
-  effectRate,
+  getCombinedPlaybackRate,
   loadClip,
   playClip,
   stopClip,
   unlockAudio,
 } from '../engine/voiceAudio';
+import { buildCombinedTtsStyle } from '../engine/voiceEngine';
 
 export interface VoiceContextValue {
   effects: Record<string, VoiceEffectId>;
   setEffect: (characterId: string, effect: VoiceEffectId) => void;
+  tuning?: Record<string, VoiceTuning>;
+  setTuning?: (characterId: string, tuning: VoiceTuning) => void;
+  previewVoice?: (characterId: string, label: string, overrideTuning?: VoiceTuning) => void;
   ttsVoices?: Record<string, TtsVoiceId>;
   setTtsVoice?: (characterId: string, voice: TtsVoiceId) => void;
   updateStep: (stepId: string, patch: Partial<StoryStep>) => void;
@@ -38,32 +42,12 @@ export const TTS_VOICES: ReadonlyArray<{ id: TtsVoiceId; label: string }> = [
 
 export function getDefaultTtsVoice(characterId: string, characterName: string): TtsVoiceId {
   const key = `${characterId} ${characterName}`.toLowerCase();
-  if (/sapi|moli|darma|hakim/.test(key)) return 'Charon';
-  if (/polisi|tentara|pemadam|satpam|raka/.test(key)) return 'Fenrir';
-  if (/ikan|burung|pipit|sari|dewi|sunny|perawat|nenek|kucing/.test(key)) return 'Kore';
-  if (/anak|sd|dokter|guru/.test(key)) return 'Zephyr';
+  if (/sapi|moli|darma|hakim|satpam/.test(key)) return 'Charon';
+  if (/polisi|tentara|pemadam|raka|petani/.test(key)) return 'Fenrir';
+  if (/sari|dewi|perawat|nenek/.test(key)) return 'Kore';
+  if (/burung|pipit|ikan|kucing|anak|sd|sunny|guru/.test(key)) return 'Zephyr';
   return 'Puck';
 }
-
-const EXPRESSION_STYLE: Partial<Record<ExpressionId, string>> = {
-  happy: 'Cheerful and bright cartoon character voice',
-  smile: 'Warm and friendly cartoon character voice',
-  laughing: 'Laughing and playful cartoon character voice',
-  angry: 'Firm and angry cartoon character voice',
-  sad: 'Sad and gentle cartoon character voice',
-  crying: 'Emotional and teary cartoon character voice',
-  surprised: 'Surprised and energetic cartoon character voice',
-  afraid: 'Nervous and trembling cartoon character voice',
-  confused: 'Curious and puzzled cartoon character voice',
-  thinking: 'Thoughtful and calm cartoon character voice',
-  shy: 'Soft and shy cartoon character voice',
-  love: 'Sweet and affectionate cartoon character voice',
-  sleepy: 'Sleepy and drowsy cartoon character voice',
-  disgusted: 'Reluctant and disgusted cartoon character voice',
-  proud: 'Confident and proud cartoon character voice',
-  pain: 'Strained cartoon character voice',
-  wink: 'Playful and cheeky cartoon character voice',
-};
 
 const MAX_RECORD_MS = 30_000;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -107,6 +91,7 @@ export function VoiceRow({ step }: { step: StoryStep }) {
 
   if (!voice) return null;
   const effect = voice.effects[step.actorCharacterId] ?? 'normal';
+  const charTuning = voice.tuning?.[step.actorCharacterId];
   effectRef.current = effect;
 
   const selectedVoice =
@@ -127,7 +112,7 @@ export function VoiceRow({ step }: { step: StoryStep }) {
       voice.updateStep(step.id, {
         audioDataUrl,
         audioDurationSec: Number(buffer.duration.toFixed(2)),
-        durationSec: Number((buffer.duration / effectRate(currentEffect) + 0.35).toFixed(1)),
+        durationSec: Number((buffer.duration / getCombinedPlaybackRate(currentEffect, charTuning) + 0.35).toFixed(1)),
         autoDuration: true,
         audioSource: source,
       });
@@ -248,7 +233,11 @@ export function VoiceRow({ step }: { step: StoryStep }) {
     unlockAudio();
     setGenerating(true);
     try {
-      const style = step.expression ? EXPRESSION_STYLE[step.expression] ?? '' : '';
+      const style = buildCombinedTtsStyle(
+        step.actorCharacterId,
+        step.actorLabel,
+        step.expression
+      );
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -344,7 +333,7 @@ export function VoiceRow({ step }: { step: StoryStep }) {
               title="Dengarkan audio dialog"
               onClick={() => {
                 unlockAudio();
-                playClip(step.audioDataUrl!, effect);
+                playClip(step.audioDataUrl!, effect, true, 1, charTuning);
               }}
             >
               <Play className="w-3 h-3" />

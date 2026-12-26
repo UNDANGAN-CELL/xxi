@@ -277,9 +277,23 @@ export async function loadStudioData(): Promise<{
     );
 
     const builtins = createBuiltinCharacters();
-    const existingIds = new Set(characters.map((c) => c.id));
+    const builtinById = new Map(builtins.map((b) => [b.id, b]));
+    const refreshedCharacters = characters.map((c) => {
+      if (c.sourceType !== 'starter-vector-rig') return c;
+      const fresh = builtinById.get(c.id);
+      if (!fresh) return c;
+      return {
+        ...c,
+        rig: {
+          ...c.rig,
+          bones: fresh.rig.bones,
+        },
+        updatedAt: Math.max(c.updatedAt, fresh.updatedAt),
+      };
+    });
+    const existingIds = new Set(refreshedCharacters.map((c) => c.id));
     const missingBuiltins = builtins.filter((b) => !existingIds.has(b.id));
-    const finalCharacters = [...characters, ...missingBuiltins];
+    const finalCharacters = [...refreshedCharacters, ...missingBuiltins];
 
     if (missingBuiltins.length > 0) {
       await new Promise<void>((resolve) => {

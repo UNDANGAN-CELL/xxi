@@ -21,6 +21,7 @@ import {
   StudioMode,
   StudioProject,
   TimelineClip,
+  VoiceTuning,
 } from './types/puppet';
 import { getBuiltinPropMeta } from './engine/propsCatalog';
 import {
@@ -32,8 +33,11 @@ import {
 } from './engine/skeleton';
 import { createBuiltinCharacters } from './engine/characterCatalog';
 import {
+  applyEasing,
+  buildTimelineFromStorySteps,
   createDefaultTimeline,
   createPoseKeyframes,
+  getEasingForAction,
   upsertKeyframe,
 } from './engine/timeline';
 import { createFlatPngCharacter, loadImageFromFile } from './engine/pngSlicer';
@@ -62,6 +66,7 @@ import { AudioDirectorPanel } from './components/AudioDirectorPanel';
 import { CollapseBar } from './components/CollapseBar';
 import { applyArmLiftDelta } from './components/DalangControlPad';
 import {
+  TtsApiError,
   generateExportSpeech,
   speakCharacterLine,
   stopCharacterSpeech,
@@ -72,7 +77,9 @@ import {
   startVideoRecorder,
 } from './engine/videoExport';
 import {
-  effectRate,
+  getCombinedPlaybackRate,
+  getFullTrackTime,
+  isFullTrackPlaying,
   loadClip,
   playClip,
   startAudioCapture,
@@ -80,12 +87,42 @@ import {
   unlockAudio,
   playFullTrack,
   stopFullTrack,
+  type VoiceEffectId,
 } from './engine/voiceAudio';
+import {
+  audioSegmentsToStorySteps,
+  buildTimelineFromAudioSegments,
+  findActiveAudioSegment,
+  formatSubtitleForSegment,
+  mapEmotionToExpression,
+  mapVisualToMovement,
+  matchSpeakerToCharacterId,
+} from './engine/audioSync';
 import { getDefaultTtsVoice, VoiceContext } from './components/VoiceRow';
 
 const VOICE_STORAGE_KEY = 'puppet_studio_voice_enabled';
-
+const MAX_FULL_AUDIO_BYTES = 10 * 1024 * 1024;
 const MAX_HISTORY = 50;
+
+function recalcStepDurationsForEffect(
+  steps: StoryStep[] | undefined,
+  characterId: string,
+  effect: VoiceEffectId,
+  tuning?: VoiceTuning
+): StoryStep[] | undefined {
+  if (!steps) return steps;
+  const rate = getCombinedPlaybackRate(effect, tuning);
+  return steps.map((s) =>
+    s.action === 'talk' &&
+    s.actorCharacterId === characterId &&
+    s.autoDuration &&
+    s.audioDataUrl &&
+    s.audioDurationSec &&
+    s.audioDurationSec > 0
+      ? { ...s, durationSec: Number((s.audioDurationSec / rate + 0.35).toFixed(1)) }
+      : s
+  );
+}
 
 interface ToastState {
   message: string;
@@ -237,6 +274,7 @@ export default function App() {
       toX: number;
       durationMs: number;
       elapsedMs: number;
+      easing?: EasingType;
     }>
   >([]);
   const storyStepStartRef = useRef<number | null>(null);
@@ -252,6 +290,8 @@ export default function App() {
   storyStepsRef.current = project.storySteps ?? [];
   const voiceEffectsRef = useRef(project.voiceEffects ?? {});
   voiceEffectsRef.current = project.voiceEffects ?? {};
+  const voiceTuningRef = useRef(project.voiceTuning ?? {});
+  voiceTuningRef.current = project.voiceTuning ?? {};
   const ttsVoicesRef = useRef(project.ttsVoices ?? {});
   ttsVoicesRef.current = project.ttsVoices ?? {};
   const voiceEnabledRef = useRef<boolean>(voiceEnabled);
@@ -339,6 +379,7 @@ export default function App() {
         actors: synced.actors ? JSON.parse(JSON.stringify(synced.actors)) : undefined,
         activeActorId: synced.activeActorId,
         voiceEffects: synced.voiceEffects ? { ...synced.voiceEffects } : undefined,
+        voiceTuning: synced.voiceTuning ? { ...synced.voiceTuning } : undefined,
         ttsVoices: synced.ttsVoices ? { ...synced.ttsVoices } : undefined,
         storyRawText: synced.storyRawText,
         storySteps: synced.storySteps
@@ -394,6 +435,7 @@ export default function App() {
     actors: snap.actors ?? curr.actors,
     activeActorId: snap.activeActorId ?? curr.activeActorId,
     voiceEffects: snap.voiceEffects ?? curr.voiceEffects,
+    voiceTuning: snap.voiceTuning ?? curr.voiceTuning,
     ttsVoices: snap.ttsVoices ?? curr.ttsVoices,
     storyRawText: snap.storyRawText ?? curr.storyRawText,
     storySteps: snap.storySteps ?? curr.storySteps,
@@ -558,7 +600,7 @@ export default function App() {
       for (const meta of tweens) {
         meta.elapsedMs = Math.min(meta.durationMs, meta.elapsedMs + dt);
         const rawT = Math.min(1, meta.elapsedMs / Math.max(1, meta.durationMs));
-        const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        const eased = applyEasing(rawT, meta.easing ?? 'power2.out');
         const nx = Number((meta.fromX + (meta.toX - meta.fromX) * eased).toFixed(1));
         const done = rawT >= 1;
         updates.set(meta.actorInstanceId, { x: nx, done });
@@ -615,8 +657,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    return () => cancelStoryTimers();
+    return () => {
+      cancelStoryTimers();
+      stopFullTrack();
+    };
   }, [cancelStoryTimers]);
+
+  useEffect(() => {
+    if (!isPlaying && !exportRef.current) {
+      stopFullTrack();
+    }
+  }, [isPlaying]);
 
   const stopAllStorySpeaking = useCallback(() => {
     stopCharacterSpeech();
@@ -680,6 +731,7 @@ export default function App() {
           fromX: number;
           toX: number;
           durationMs: number;
+          easing?: EasingType;
         }>;
       } = { list: [] };
 
@@ -1112,7 +1164,8 @@ export default function App() {
               step.audioDataUrl,
               voiceEffectsRef.current[actor.characterId],
               voiceEnabledRef.current,
-              storySpeedRef.current
+              storySpeedRef.current,
+              voiceTuningRef.current[actor.characterId]
             );
           } else if (!exportRef.current) {
             speakCharacterLine(
@@ -1122,7 +1175,8 @@ export default function App() {
               voiceEnabledRef.current,
               undefined,
               ttsVoicesRef.current[actor.characterId],
-              storySpeedRef.current
+              storySpeedRef.current,
+              voiceTuningRef.current[actor.characterId]
             );
           }
         } else if (step.action === 'action') {
@@ -1174,7 +1228,14 @@ export default function App() {
       }));
 
       if (tweensBox.list.length > 0) {
-        storyTweensRef.current = tweensBox.list.map((t) => ({ ...t, elapsedMs: 0 }));
+        const stepEasing =
+          step.transitionEasing ??
+          getEasingForAction(step.action, step.movement, step.expression);
+        storyTweensRef.current = tweensBox.list.map((t) => ({
+          ...t,
+          easing: t.easing ?? stepEasing,
+          elapsedMs: 0,
+        }));
         runStoryTween();
       }
     },
@@ -1199,7 +1260,10 @@ export default function App() {
     const seconds =
       step.audioDataUrl && step.audioDurationSec
         ? (step.audioDurationSec /
-            effectRate(voiceEffectsRef.current[step.actorCharacterId]) +
+            getCombinedPlaybackRate(
+              voiceEffectsRef.current[step.actorCharacterId],
+              voiceTuningRef.current[step.actorCharacterId]
+            ) +
             0.15) /
           speed
         : step.durationSec / speed;
@@ -1254,6 +1318,7 @@ export default function App() {
         storyStepStartRef.current = null;
       }
       setIsStoryPlaying(false);
+      stopCharacterSpeech();
       return;
     }
     if (
@@ -1332,6 +1397,10 @@ export default function App() {
         ...curr.timeline,
         keyframes: [],
       },
+      audioSyncSegments: [],
+      audioSyncSummary: undefined,
+      audioSyncNotes: undefined,
+      audioSyncEnabled: false,
     }));
     stageRef.current?.resetCamera();
     notify('Panggung dibersihkan. Siap untuk video baru!');
@@ -2046,7 +2115,9 @@ export default function App() {
             ),
           }));
         },
-        ttsVoicesRef.current[activeCharacter.id]
+        ttsVoicesRef.current[activeCharacter.id],
+        1,
+        voiceTuningRef.current[activeCharacter.id]
       );
     },
     [activeActorId, activeCharacter.id, activeActor.label, notify]
@@ -2268,27 +2339,45 @@ export default function App() {
             notify(`Mencoba menyiapkan ${missing.length} suara dialog AI untuk video...`);
             let generatedCount = 0;
             let unavailableCount = 0;
+            let stopReason = '';
             for (const { step, index } of missing) {
               try {
                 const audioDataUrl = await generateExportSpeech(
                   step.dialogue ?? '',
                   ttsVoicesRef.current[step.actorCharacterId] ??
                     getDefaultTtsVoice(step.actorCharacterId, step.actorLabel),
-                  step.expression
+                  step.expression,
+                  step.actorCharacterId,
+                  step.actorLabel
                 );
                 const buffer = await loadClip(audioDataUrl);
                 preparedSteps[index] = {
                   ...step,
                   audioDataUrl,
                   audioDurationSec: Number(buffer.duration.toFixed(2)),
-                  durationSec: Number((buffer.duration / effectRate(voiceEffectsRef.current[step.actorCharacterId]) + 0.35).toFixed(1)),
+                  durationSec: Number(
+                    (
+                      buffer.duration /
+                        getCombinedPlaybackRate(
+                          voiceEffectsRef.current[step.actorCharacterId],
+                          voiceTuningRef.current[step.actorCharacterId]
+                        ) +
+                      0.35
+                    ).toFixed(1)
+                  ),
                   autoDuration: true,
                   audioSource: 'tts',
                 };
                 generatedCount += 1;
               } catch (error) {
-                // Kegagalan API AI tidak boleh mengunci rekaman panggung atau ekspor video.
+                // Hentikan loop secepatnya saat kuota habis (429) atau kunci belum valid (403/503)
+                // supaya tidak terus memanggil API suara AI secara sia-sia.
                 unavailableCount += 1;
+                if (error instanceof TtsApiError && (error.status === 429 || error.status === 403 || error.status === 503)) {
+                  stopReason = error.message;
+                  unavailableCount = missing.length - generatedCount;
+                  break;
+                }
                 console.warn('[Ekspor] Suara AI tidak tersedia untuk dialog:', step.dialogue, error);
               }
             }
@@ -2302,7 +2391,9 @@ export default function App() {
             }
             if (unavailableCount > 0) {
               notify(
-                `${unavailableCount} dialog belum memiliki audio. Rekaman video tetap berjalan. Rekam suara lewat mikrofon atau atur GEMINI_API_KEY untuk suara AI.`,
+                stopReason
+                  ? `${stopReason} (${unavailableCount} dialog belum bersuara; rekaman video tetap berjalan).`
+                  : `${unavailableCount} dialog belum memiliki audio. Rekaman video tetap berjalan. Rekam suara lewat mikrofon atau atur GEMINI_API_KEY untuk suara AI.`,
                 true
               );
             }
@@ -2373,6 +2464,118 @@ export default function App() {
     const tail = window.setTimeout(() => void finishExport(true), 700);
     return () => window.clearTimeout(tail);
   }, [exporting, isStoryPlaying, isPlaying, finishExport]);
+
+  // Master Clock Audio-First: saat Audio Full diputar di mode Timeline/Ekspor,
+  // AudioContext menjadi patokan waktu tunggal agar subtitle, ekspresi & lip-sync presisi.
+  const lastSyncSegIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const useAudioMaster =
+      isPlaying &&
+      Boolean(project.fullAudioDataUrl) &&
+      (project.audioSyncEnabled ?? true);
+    if (!useAudioMaster) {
+      if (lastSyncSegIdRef.current !== null) {
+        lastSyncSegIdRef.current = null;
+        setProject((curr) => ({
+          ...curr,
+          actors: (curr.actors ?? []).map((a) =>
+            a.isTalking ? { ...a, isTalking: false } : a
+          ),
+        }));
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let startedAudio = false;
+    const tick = () => {
+      const audioTime = getFullTrackTime();
+      if (audioTime !== null) {
+        startedAudio = true;
+        setPlayheadTime(audioTime);
+        const segs = project.audioSyncSegments ?? [];
+        const activeSeg = findActiveAudioSegment(segs, audioTime);
+        const segKey = activeSeg?.id ?? '__none__';
+        if (segKey !== lastSyncSegIdRef.current) {
+          lastSyncSegIdRef.current = segKey;
+          setProject((curr) => {
+            const actors = curr.actors ?? [];
+            if (actors.length === 0) return curr;
+            const targetCharId = activeSeg
+              ? activeSeg.actorCharacterId ??
+                matchSpeakerToCharacterId(activeSeg.speaker, characters, curr.activeCharacterId)
+              : undefined;
+            const targetActor = targetCharId
+              ? actors.find((a) => a.characterId === targetCharId)
+              : undefined;
+            const speakingId =
+              activeSeg?.kind === 'dialogue'
+                ? targetActor?.instanceId ?? curr.activeActorId
+                : undefined;
+            const nextExpr = activeSeg
+              ? mapEmotionToExpression(activeSeg.emotion) ??
+                (activeSeg.kind === 'dialogue' ? 'talking' : undefined)
+              : undefined;
+            const nextMov = activeSeg ? mapVisualToMovement(activeSeg.visual) : undefined;
+            const nextActors = actors.map((a) => {
+              if (activeSeg && speakingId && a.instanceId === speakingId) {
+                return {
+                  ...a,
+                  isTalking: true,
+                  expression: nextExpr ?? a.expression,
+                  movement: nextMov ?? a.movement,
+                };
+              }
+              if (a.isTalking) {
+                return { ...a, isTalking: false };
+              }
+              if (activeSeg && targetActor && a.instanceId === targetActor.instanceId && (nextExpr || nextMov)) {
+                return {
+                  ...a,
+                  expression: nextExpr ?? a.expression,
+                  movement: nextMov ?? a.movement,
+                };
+              }
+              return a;
+            });
+            const focused = nextActors.find((a) => a.instanceId === (speakingId ?? targetActor?.instanceId ?? curr.activeActorId));
+            return {
+              ...curr,
+              actors: nextActors,
+              activeActorId: focused?.instanceId ?? curr.activeActorId,
+              activeCharacterId: focused?.characterId ?? curr.activeCharacterId,
+              expression: focused?.expression ?? curr.expression,
+              movement: focused?.movement ?? curr.movement,
+            };
+          });
+        }
+        const totalDur = project.fullAudioDurationSec || project.timeline.duration;
+        if (totalDur > 0 && audioTime >= totalDur - 0.04) {
+          setIsPlaying(false);
+          setIsRecording(false);
+          if (!exportRef.current) stopFullTrack();
+          return;
+        }
+      } else if (startedAudio && !isFullTrackPlaying()) {
+        setIsPlaying(false);
+        setIsRecording(false);
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    isPlaying,
+    project.fullAudioDataUrl,
+    project.fullAudioDurationSec,
+    project.audioSyncEnabled,
+    project.audioSyncSegments,
+    project.timeline.duration,
+    characters,
+  ]);
 
   const movementKeysRef = useRef<Set<string>>(new Set());
   const keyboardCtrlRef = useRef({
@@ -2601,19 +2804,29 @@ export default function App() {
         canRedo={future.length > 0}
         isPlaying={isPlaying}
         onPlay={() => {
-          if (
+          unlockAudio();
+          const startAt =
             !project.timeline.loop &&
             playheadTime >= project.timeline.duration - 0.02
-          ) {
+              ? 0
+              : playheadTime;
+          if (startAt === 0 && playheadTime !== 0) {
             setPlayheadTime(0);
           }
           setIsPlaying(true);
+          if (!exportRef.current && !isStoryPlaying && project.fullAudioDataUrl) {
+            void playFullTrack(project.fullAudioDataUrl, startAt).catch(() => {});
+          }
         }}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setIsPlaying(false);
+          if (!exportRef.current) stopFullTrack();
+        }}
         onStop={() => {
           setIsPlaying(false);
           setIsRecording(false);
           setPlayheadTime(0);
+          stopFullTrack();
         }}
         onExportJson={handleExportJson}
         onImportJson={(file) => void handleImportJson(file)}
@@ -2642,12 +2855,25 @@ export default function App() {
             const char = characters.find((c) => c.id === id);
             setProject((curr) => {
               const synced = syncActiveActor(curr);
+              const zeroPose = createZeroPose();
               const list = (synced.actors ?? []).map((a) =>
                 a.instanceId === synced.activeActorId
-                  ? { ...a, characterId: id, label: char ? getShortCharName(char.name) : a.label }
+                  ? {
+                      ...a,
+                      characterId: id,
+                      label: char ? getShortCharName(char.name) : a.label,
+                      pose: zeroPose,
+                      movement: 'idle' as MovementId,
+                    }
                   : a
               );
-              return { ...synced, activeCharacterId: id, actors: list };
+              return {
+                ...synced,
+                activeCharacterId: id,
+                actors: list,
+                pose: zeroPose,
+                movement: 'idle',
+              };
             });
             setStudioMode('stage');
             setSelectedBoneId(null);
@@ -2698,6 +2924,12 @@ export default function App() {
             setProject((curr) => ({
               ...curr,
               voiceEffects: { ...curr.voiceEffects, [characterId]: effect },
+              storySteps: recalcStepDurationsForEffect(
+                curr.storySteps,
+                characterId,
+                effect,
+                curr.voiceTuning?.[characterId]
+              ),
             }))
           }
           onPreviewCharacterVoice={(characterId, characterName) => {
@@ -2708,7 +2940,9 @@ export default function App() {
               shortName,
               true,
               undefined,
-              ttsVoicesRef.current[characterId]
+              ttsVoicesRef.current[characterId],
+              1,
+              voiceTuningRef.current[characterId]
             );
           }}
         />
@@ -2757,12 +2991,29 @@ export default function App() {
             isRecording={isRecording}
             stageEmpty={(project.actors ?? []).length === 0}
             activeSubtitle={(() => {
-              if (storyStepIndex < 0) return undefined;
-              const currentStep = project.storySteps?.[storyStepIndex];
-              if (!currentStep || currentStep.action !== 'talk') return undefined;
-              const explicit = currentStep.subtitleText?.trim();
-              if (explicit) return explicit;
-              return exporting === 'story' ? currentStep.dialogue?.trim() : undefined;
+              if (project.showVideoSubtitles === false) return undefined;
+              if (storyStepIndex >= 0) {
+                const currentStep = project.storySteps?.[storyStepIndex];
+                if (!currentStep) return undefined;
+                const explicit = currentStep.subtitleText?.trim();
+                if (explicit) return explicit;
+                return currentStep.action === 'talk' ? currentStep.dialogue?.trim() : undefined;
+              }
+              if (
+                project.fullAudioDataUrl &&
+                (project.audioSyncEnabled ?? true) &&
+                (project.audioSyncSegments?.length ?? 0) > 0
+              ) {
+                const activeSeg = findActiveAudioSegment(
+                  project.audioSyncSegments,
+                  playheadTime
+                );
+                return formatSubtitleForSegment(
+                  activeSeg,
+                  project.showSfxSubtitles ?? true
+                );
+              }
+              return undefined;
             })()}
             storyControls={
               storyStepIndex >= 0 && (project.storySteps?.length ?? 0) > 0 ? (
@@ -2828,16 +3079,32 @@ export default function App() {
             onInteractionStart={handleInteractionStart}
             onZoomChange={setZoom}
             onTimeTick={(nextTime) => {
+              if (
+                isPlaying &&
+                project.fullAudioDataUrl &&
+                (project.audioSyncEnabled ?? true) &&
+                isFullTrackPlaying()
+              ) {
+                return;
+              }
               setPlayheadTime(nextTime);
               if (!project.timeline.loop && nextTime >= project.timeline.duration) {
                 setIsPlaying(false);
                 setIsRecording(false);
+                if (!exportRef.current) stopFullTrack();
               }
             }}
             onOpenPrepareRig={() => setStudioMode('prepare')}
             onCameraViewChange={handleCameraViewChange}
             onFlipFacing={handleFlipFacing}
             onControlModeChange={setControlMode}
+            autoCameraFocus={project.autoCameraFocus ?? true}
+            onToggleAutoCameraFocus={() =>
+              setProject((curr) => ({
+                ...curr,
+                autoCameraFocus: curr.autoCameraFocus === false ? true : false,
+              }))
+            }
           />
         )}
 
@@ -2848,7 +3115,47 @@ export default function App() {
               setProject((curr) => ({
                 ...curr,
                 voiceEffects: { ...curr.voiceEffects, [characterId]: effect },
+                storySteps: recalcStepDurationsForEffect(
+                  curr.storySteps,
+                  characterId,
+                  effect,
+                  curr.voiceTuning?.[characterId]
+                ),
               })),
+            tuning: project.voiceTuning ?? {},
+            setTuning: (characterId, tuning) =>
+              setProject((curr) => ({
+                ...curr,
+                voiceTuning: { ...curr.voiceTuning, [characterId]: tuning },
+                storySteps: recalcStepDurationsForEffect(
+                  curr.storySteps,
+                  characterId,
+                  curr.voiceEffects?.[characterId] ?? 'normal',
+                  tuning
+                ),
+              })),
+            previewVoice: (characterId, label, overrideTuning) => {
+              unlockAudio();
+              const activeEffect = voiceEffectsRef.current[characterId] ?? 'normal';
+              const activeTuning = overrideTuning ?? voiceTuningRef.current[characterId];
+              const sampleStep = (storyStepsRef.current ?? []).find(
+                (s) => s.action === 'talk' && s.actorCharacterId === characterId && s.audioDataUrl
+              );
+              if (sampleStep?.audioDataUrl) {
+                playClip(sampleStep.audioDataUrl, activeEffect, true, 1, activeTuning);
+              } else {
+                speakCharacterLine(
+                  `Halo, aku ${label}!`,
+                  characterId,
+                  label,
+                  true,
+                  undefined,
+                  ttsVoicesRef.current[characterId],
+                  1,
+                  activeTuning
+                );
+              }
+            },
             ttsVoices: project.ttsVoices ?? {},
             setTtsVoice: (characterId, voice) =>
               setProject((curr) => ({
@@ -2927,6 +3234,25 @@ export default function App() {
           onStoryStopReset={handleStoryStopReset}
           onNewVideo={handleNewVideo}
           onStoryJumpToStep={handleStoryJumpToStep}
+          onSyncStoryTimeline={(parsedSteps) => {
+            setProject((curr) => {
+              const actorMap: Record<string, string> = {};
+              for (const a of curr.actors ?? []) {
+                actorMap[a.characterId] = a.instanceId;
+              }
+              return {
+                ...curr,
+                timeline: buildTimelineFromStorySteps(
+                  parsedSteps,
+                  curr.timeline,
+                  actorMap
+                ),
+              };
+            });
+            notify(
+              `Timeline berurutan disusun (${parsedSteps.length} adegan dengan transisi easing).`
+            );
+          }}
           voiceEnabled={voiceEnabled}
           onToggleVoice={handleToggleVoice}
           onSpeakNow={handleSpeakNow}
@@ -2936,14 +3262,14 @@ export default function App() {
 
       <CollapseBar
         side="bottom"
-        label="Timeline"
+        label="Timeline & Audio"
         open={openPanel === 'timeline'}
         onToggle={() => togglePanel('timeline')}
       >
       <div className="px-3 py-2 border-b border-[#2A303B] bg-[#16191F] flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold text-[#E6E9EF]">Audio Full</div>
-          <div className="text-[10px] text-[#8D96A5]">Impor satu file MP3/WAV untuk narasi atau seluruh dialog; audio ikut saat ekspor video.</div>
+          <div className="text-xs font-semibold text-[#E6E9EF]">Audio Full (Master Track)</div>
+          <div className="text-[10px] text-[#8D96A5]">Impor MP3/WAV (ideal ≤ 60 detik). Video, lip-sync, dan subtitle akan mengikuti detik asli audio ini.</div>
         </div>
         <label className="px-3 py-1.5 rounded bg-[#2869A8] hover:bg-[#347DBF] text-white text-xs font-semibold cursor-pointer">
           Import Audio Full
@@ -2959,13 +3285,34 @@ export default function App() {
                 event.target.value = '';
                 return;
               }
+              if (file.size > MAX_FULL_AUDIO_BYTES) {
+                notify('Ukuran Audio Full maksimal 10 MB.', true);
+                event.target.value = '';
+                return;
+              }
               const reader = new FileReader();
               reader.onload = () => {
                 const dataUrl = String(reader.result || '');
                 const audio = new Audio();
                 audio.onloadedmetadata = () => {
-                  setProject((current) => ({ ...current, fullAudioDataUrl: dataUrl, fullAudioName: file.name, fullAudioDurationSec: Number.isFinite(audio.duration) ? audio.duration : undefined }));
-                  notify(`Audio Full berhasil dimuat: ${file.name}`);
+                  const dur = Number.isFinite(audio.duration) ? Number(audio.duration.toFixed(2)) : undefined;
+                  setProject((current) => ({
+                    ...current,
+                    fullAudioDataUrl: dataUrl,
+                    fullAudioName: file.name,
+                    fullAudioDurationSec: dur,
+                    audioSyncEnabled: true,
+                    showVideoSubtitles: current.showVideoSubtitles ?? true,
+                    showSfxSubtitles: current.showSfxSubtitles ?? true,
+                    audioSyncSegments: [],
+                    audioSyncSummary: undefined,
+                    audioSyncNotes: undefined,
+                    timeline: dur
+                      ? { ...current.timeline, duration: Math.max(4, Math.ceil(dur)), loop: false }
+                      : current.timeline,
+                  }));
+                  setPlayheadTime(0);
+                  notify(`Audio Full berhasil dimuat: ${file.name}${dur ? ` (${dur.toFixed(1)}d)` : ''}`);
                 };
                 audio.onerror = () => notify('File audio tidak dapat dibaca browser.', true);
                 audio.src = dataUrl;
@@ -2980,11 +3327,101 @@ export default function App() {
           <>
             <span className="max-w-[180px] truncate text-[11px] text-[#B8C3D2]" title={project.fullAudioName}>{project.fullAudioName || 'Audio terpasang'}</span>
             <audio controls preload="metadata" src={project.fullAudioDataUrl} className="h-8 max-w-[220px]" />
-            <button type="button" onClick={() => setProject((current) => ({ ...current, fullAudioDataUrl: undefined, fullAudioName: undefined, fullAudioDurationSec: undefined }))} className="px-2 py-1 rounded border border-[#713B42] text-[#F0A6AA] text-[11px] hover:bg-[#3A2024]">Hapus Audio</button>
+            <button
+              type="button"
+              onClick={() => {
+                stopFullTrack();
+                setProject((current) => ({
+                  ...current,
+                  fullAudioDataUrl: undefined,
+                  fullAudioName: undefined,
+                  fullAudioDurationSec: undefined,
+                  audioSyncSegments: [],
+                  audioSyncSummary: undefined,
+                  audioSyncNotes: undefined,
+                  audioSyncEnabled: false,
+                }));
+              }}
+              className="px-2 py-1 rounded border border-[#713B42] text-[#F0A6AA] text-[11px] hover:bg-[#3A2024] cursor-pointer"
+            >
+              Hapus Audio
+            </button>
           </>
         )}
       </div>
-      <AudioDirectorPanel audioDataUrl={project.fullAudioDataUrl} audioName={project.fullAudioName} />
+      <AudioDirectorPanel
+        audioDataUrl={project.fullAudioDataUrl}
+        audioName={project.fullAudioName}
+        audioDurationSec={project.fullAudioDurationSec}
+        characters={characters}
+        activeCharacterId={activeCharacter.id}
+        segments={project.audioSyncSegments ?? []}
+        summary={project.audioSyncSummary}
+        notes={project.audioSyncNotes}
+        audioSyncEnabled={project.audioSyncEnabled ?? true}
+        showVideoSubtitles={project.showVideoSubtitles ?? true}
+        showSfxSubtitles={project.showSfxSubtitles ?? true}
+        playheadTime={playheadTime}
+        onSegmentsChange={(audioSyncSegments, audioSyncSummary, audioSyncNotes) =>
+          setProject((curr) => ({
+            ...curr,
+            audioSyncSegments,
+            audioSyncSummary,
+            audioSyncNotes,
+          }))
+        }
+        onToggleAudioSync={(audioSyncEnabled) =>
+          setProject((curr) => ({ ...curr, audioSyncEnabled }))
+        }
+        onToggleVideoSubtitles={(showVideoSubtitles) =>
+          setProject((curr) => ({ ...curr, showVideoSubtitles }))
+        }
+        onToggleSfxSubtitles={(showSfxSubtitles) =>
+          setProject((curr) => ({ ...curr, showSfxSubtitles }))
+        }
+        onSeek={(timeSec) => {
+          setPlayheadTime(timeSec);
+          if (isPlaying && project.fullAudioDataUrl) {
+            void playFullTrack(project.fullAudioDataUrl, timeSec).catch(() => {});
+          }
+        }}
+        onApplyToProject={({ segments, scriptText, durationSec, summary, notes }) => {
+          setProject((curr) => {
+            const actorMap: Record<string, string> = {};
+            for (const a of curr.actors ?? []) {
+              actorMap[a.characterId] = a.instanceId;
+            }
+            const converted = audioSegmentsToStorySteps(
+              segments,
+              characters,
+              curr.activeCharacterId
+            );
+            const syncedTimeline = buildTimelineFromAudioSegments(
+              segments,
+              durationSec,
+              characters,
+              actorMap,
+              curr.timeline
+            );
+            return {
+              ...curr,
+              audioSyncSegments: segments,
+              audioSyncSummary: summary,
+              audioSyncNotes: notes,
+              audioSyncEnabled: true,
+              showVideoSubtitles: true,
+              fullAudioDurationSec: Number(durationSec.toFixed(2)),
+              storyRawText: scriptText || converted.scriptText || curr.storyRawText,
+              storySteps: converted.steps.length > 0 ? converted.steps : curr.storySteps,
+              timeline: syncedTimeline,
+            };
+          });
+          setPlayheadTime(0);
+          notify(
+            `Sinkronisasi diterapkan (${segments.length} segmen terkunci ke audio ${durationSec.toFixed(1)}d). Tekan Putar untuk cek subtitle & lip-sync!`
+          );
+        }}
+      />
       <TimelinePanel
         clip={project.timeline}
         playheadTime={playheadTime}

@@ -6,6 +6,8 @@ import {
   MovementId,
   PoseMap,
   RootTransform,
+  StoryActionType,
+  StoryStep,
   TimelineClip,
   TimelineKeyframe,
   TrackGroupId,
@@ -40,7 +42,161 @@ export function applyEasing(t: number, easing: EasingType): number {
       ? 2 * clamped * clamped
       : 1 - Math.pow(-2 * clamped + 2, 2) / 2;
   }
+  if (easing === 'power2.out') {
+    return 1 - (1 - clamped) * (1 - clamped);
+  }
+  if (easing === 'back.out') {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(clamped - 1, 3) + c1 * Math.pow(clamped - 1, 2);
+  }
+  if (easing === 'elastic.out') {
+    if (clamped === 0) return 0;
+    if (clamped === 1) return 1;
+    const c4 = (2 * Math.PI) / 3;
+    return (
+      Math.pow(2, -10 * clamped) * Math.sin((clamped * 10 - 0.75) * c4) + 1
+    );
+  }
   return clamped * clamped * (3 - 2 * clamped);
+}
+
+/**
+ * Picks a natural easing curve (power2.out, back.out, elastic.out) based on action/movement/expression.
+ */
+export function getEasingForAction(
+  action?: StoryActionType,
+  movement?: MovementId,
+  expression?: ExpressionId
+): EasingType {
+  if (
+    movement === 'jump' ||
+    movement === 'dance' ||
+    movement === 'cheer' ||
+    movement === 'punch' ||
+    movement === 'kick' ||
+    movement === 'fall' ||
+    expression === 'laughing' ||
+    expression === 'surprised' ||
+    expression === 'afraid'
+  ) {
+    return 'elastic.out';
+  }
+  if (
+    movement === 'wave' ||
+    movement === 'clap' ||
+    movement === 'shrug' ||
+    movement === 'nod' ||
+    movement === 'bow' ||
+    action === 'prop-use' ||
+    expression === 'happy' ||
+    expression === 'smile' ||
+    expression === 'proud' ||
+    expression === 'wink' ||
+    expression === 'love'
+  ) {
+    return 'back.out';
+  }
+  return 'power2.out';
+}
+
+export function getTransitionDurationForStep(
+  step: Pick<StoryStep, 'action' | 'movement' | 'propAction' | 'durationSec'>
+): number {
+  const maxAllowed = Math.max(0.25, Math.min(1.2, (step.durationSec || 1.2) * 0.55));
+  let base = 0.45;
+  if (
+    step.action === 'approach' ||
+    step.action === 'away' ||
+    step.action === 'move-left' ||
+    step.action === 'move-right' ||
+    step.action === 'center'
+  ) {
+    base = 0.65;
+  } else if (step.action === 'prop-use') {
+    base = step.propAction === 'ride' ? 0.75 : 0.45;
+  } else if (step.action === 'action') {
+    base =
+      step.movement === 'jump' ||
+      step.movement === 'dance' ||
+      step.movement === 'fall'
+        ? 0.55
+        : 0.42;
+  } else if (step.action === 'talk') {
+    base = 0.4;
+  } else if (step.action === 'face' || step.action === 'background' || step.action === 'expression') {
+    base = 0.38;
+  }
+  return Number(Math.min(maxAllowed, base).toFixed(2));
+}
+
+export function buildTimelineFromStorySteps(
+  steps: StoryStep[],
+  existingClip?: TimelineClip,
+  actorInstanceByCharId?: Record<string, string>
+): TimelineClip {
+  if (steps.length === 0) {
+    return existingClip ? { ...existingClip, keyframes: [] } : createDefaultTimeline();
+  }
+
+  let cursor = 0;
+  const keyframes: TimelineKeyframe[] = [];
+
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    const startTime = Number(cursor.toFixed(2));
+    const stepDur = Math.max(0.3, Number(step.durationSec) || 1.0);
+    const easing: EasingType =
+      step.transitionEasing ??
+      getEasingForAction(step.action, step.movement, step.expression);
+    const transDur =
+      step.transitionDurationSec ?? getTransitionDurationForStep(step);
+    const mappedActorId = actorInstanceByCharId?.[step.actorCharacterId];
+
+    const exprLabel = `${step.actorLabel}: ${step.action} (${transDur.toFixed(1)}d ${easing})`;
+    keyframes.push({
+      id: `kf-story-expr-${i}-${step.id}`,
+      time: startTime,
+      trackId: 'expression',
+      actorId: mappedActorId,
+      easing,
+      label: exprLabel,
+      value: {
+        expression: step.expression ?? (step.action === 'talk' ? 'talking' : undefined),
+        movement: step.movement ?? (step.action === 'talk' ? 'idle' : undefined),
+      },
+    });
+
+    if (step.action === 'face' || step.action === 'background' || step.action === 'talk') {
+      keyframes.push({
+        id: `kf-story-cam-${i}-${step.id}`,
+        time: startTime,
+        trackId: 'camera',
+        easing,
+        label:
+          step.action === 'talk'
+            ? `Fokus ${step.actorLabel}`
+            : step.action === 'background'
+            ? `Latar ${step.backgroundPreset ?? ''}`.trim()
+            : `Hadap ${step.targetLabel ?? step.actorLabel}`,
+        value: {
+          cameraView: 'front',
+        },
+      });
+    }
+
+    cursor += stepDur;
+  }
+
+  const totalDuration = Math.max(4, Math.ceil(cursor));
+  return {
+    id: existingClip?.id ?? 'clip-story',
+    name: existingClip?.name ?? 'Alur Naskah',
+    duration: totalDuration,
+    fps: existingClip?.fps ?? 60,
+    loop: existingClip?.loop ?? false,
+    keyframes: keyframes.sort((a, b) => a.time - b.time),
+  };
 }
 
 export interface SampledTimelineState {

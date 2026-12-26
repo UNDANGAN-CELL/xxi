@@ -5,6 +5,7 @@ import { evaluateFaceExpression } from './animations';
 
 export type CharacterSpecies = 'human' | 'cow' | 'bird' | 'fish' | 'cat';
 export type CharacterCategory = 'warga' | 'profesi' | 'hewan';
+export type CharacterViewProfile = 'front' | 'side';
 
 export interface BuiltinCharacterMeta {
   id: string;
@@ -1021,38 +1022,34 @@ function drawHumanPart(
     }
 
     case 'leftUpperArm':
-      g.roundRect(-14, -10, 26, 72, 13).fill(outfit).stroke({ color: ink, width: 2.8 });
-      g.circle(0, 0, 10).fill(outfitDark);
-      break;
     case 'rightUpperArm':
-      g.roundRect(-12, -10, 26, 72, 13).fill(outfit).stroke({ color: ink, width: 2.8 });
-      g.circle(0, 0, 10).fill(outfitDark);
+      // Rendered seamlessly by drawSeamlessBuiltinLimbs (no hard shoulder dot or closed seam)
       break;
     case 'leftForearm':
-      g.roundRect(-12, -8, 23, 60, 11).fill(style === 'budi' ? skin : outfit).stroke({ color: ink, width: 2.6 });
-      g.roundRect(-13, 38, 25, 13, 5).fill(accent).stroke({ color: ink, width: 2.2 });
-      break;
     case 'rightForearm':
-      g.roundRect(-11, -8, 23, 60, 11).fill(style === 'budi' ? skin : outfit).stroke({ color: ink, width: 2.6 });
-      g.roundRect(-12, 38, 25, 13, 5).fill(accent).stroke({ color: ink, width: 2.2 });
+      // Crisp wrist cuff band centered right on the forearm-to-hand joint
+      g.roundRect(-12, 35, 24, 13, 5).fill(accent).stroke({ color: ink, width: 2.2 });
       break;
     case 'leftHand':
-      g.circle(-1, 13, 14).fill(skin).stroke({ color: ink, width: 2.6 });
+      // Seamless wrist overlap + rounded hand & thumb
+      g.circle(0, 13, 13.5).fill(skin).stroke({ color: ink, width: 2.6 });
       g.roundRect(6, 5, 10, 13, 5).fill(skin).stroke({ color: ink, width: 2.2 });
+      g.circle(0, 2, 8.5).fill(skin);
       break;
     case 'rightHand':
-      g.circle(1, 13, 14).fill(skin).stroke({ color: ink, width: 2.6 });
+      g.circle(0, 13, 13.5).fill(skin).stroke({ color: ink, width: 2.6 });
       g.roundRect(-16, 5, 10, 13, 5).fill(skin).stroke({ color: ink, width: 2.2 });
+      g.circle(0, 2, 8.5).fill(skin);
       break;
     case 'leftThigh':
     case 'rightThigh':
-      g.roundRect(-15, -10, 30, 76, 14).fill(secondary).stroke({ color: ink, width: 2.8 });
+      // Rendered seamlessly by drawSeamlessBuiltinLimbs (blends straight into hips & knees)
       break;
     case 'leftShin':
     case 'rightShin':
-      g.roundRect(-11, -6, 22, 68, 10).fill(style === 'raka' || style === 'darma' ? secondary : skin).stroke({ color: ink, width: 2.6 });
-      g.roundRect(-13, 40, 26, 24, 6).fill(accent).stroke({ color: ink, width: 2.4 });
-      g.roundRect(-13, 44, 26, 4, 2).fill(outfit);
+      // Crisp sock collar & stripe right above the shoe
+      g.roundRect(-12.5, 36, 25, 24, 6).fill(accent).stroke({ color: ink, width: 2.3 });
+      g.roundRect(-12.5, 40, 25, 4, 2).fill(outfit);
       break;
     case 'leftFoot':
       g.moveTo(-26, 18)
@@ -1135,26 +1132,22 @@ function drawCowPart(g: Graphics, boneId: BoneId): void {
     }
     case 'leftUpperArm':
     case 'rightUpperArm':
-      g.roundRect(-14, -10, 28, 70, 14).fill(white).stroke({ color: ink, width: 2.8 });
-      g.ellipse(0, 22, 10, 14).fill(spot);
+      g.ellipse(0, 24, 10, 13).fill(spot);
       break;
     case 'leftForearm':
     case 'rightForearm':
-      g.roundRect(-12, -8, 24, 58, 12).fill(white).stroke({ color: ink, width: 2.6 });
       break;
     case 'leftHand':
     case 'rightHand':
-      g.roundRect(-14, 0, 28, 24, 8).fill(hoof).stroke({ color: ink, width: 2.8 });
-      g.moveTo(0, 6).lineTo(0, 24).stroke({ color: ink, width: 2.4 });
+      g.roundRect(-14, 0, 28, 24, 8).fill(hoof).stroke({ color: ink, width: 2.6 });
+      g.moveTo(0, 6).lineTo(0, 24).stroke({ color: ink, width: 2.2 });
       break;
     case 'leftThigh':
     case 'rightThigh':
-      g.roundRect(-16, -10, 32, 74, 14).fill(white).stroke({ color: ink, width: 2.8 });
-      g.ellipse(2, 20, 12, 16).fill(spot);
+      g.ellipse(2, 22, 11, 15).fill(spot);
       break;
     case 'leftShin':
     case 'rightShin':
-      g.roundRect(-13, -6, 26, 66, 11).fill(white).stroke({ color: ink, width: 2.6 });
       break;
     case 'leftFoot':
     case 'rightFoot':
@@ -1265,11 +1258,9 @@ function drawBirdPart(g: Graphics, boneId: BoneId): void {
       break;
     case 'leftThigh':
     case 'rightThigh':
-      g.roundRect(-8, -8, 16, 66, 8).fill(orange).stroke({ color: ink, width: 2.4 });
-      break;
     case 'leftShin':
     case 'rightShin':
-      g.roundRect(-6, -6, 12, 62, 6).fill(orange).stroke({ color: ink, width: 2.2 });
+      // Rendered seamlessly by drawSeamlessBuiltinLimbs
       break;
     case 'leftFoot':
     case 'rightFoot':
@@ -1465,19 +1456,18 @@ function drawCatPart(g: Graphics, boneId: BoneId): void {
     case 'rightUpperArm':
     case 'leftThigh':
     case 'rightThigh':
-      g.roundRect(-14, -10, 28, 72, 14).fill(orange).stroke({ color: ink, width: 2.8 });
-      g.roundRect(-13, 18, 12, 7, 3).fill(stripe);
+      g.roundRect(-11, 18, 11, 7, 3.5).fill(stripe);
       break;
     case 'leftForearm':
     case 'rightForearm':
     case 'leftShin':
     case 'rightShin':
-      g.roundRect(-12, -8, 24, 58, 12).fill(orange).stroke({ color: ink, width: 2.6 });
-      g.roundRect(-12, 34, 24, 16, 8).fill(cream);
+      g.roundRect(-11.5, 32, 23, 16, 8).fill(cream);
       break;
     case 'leftHand':
     case 'rightHand':
-      g.circle(0, 12, 14).fill(cream).stroke({ color: ink, width: 2.6 });
+      g.circle(0, 12, 13.5).fill(cream).stroke({ color: ink, width: 2.6 });
+      g.circle(0, 2, 8.5).fill(cream);
       g.circle(0, 14, 5).fill(pink);
       break;
     case 'leftFoot':
@@ -1516,17 +1506,12 @@ function applyCharacter25DVolume(
     case 'leftUpperArm':
     case 'rightUpperArm':
     case 'leftThigh':
-    case 'rightThigh': {
-      g.roundRect(-8, 0, 8, 52, 4).fill({ color: shine, alpha: 0.12 });
-      g.roundRect(4, 2, 8, 58, 4).fill({ color: shade, alpha: 0.1 });
-      break;
-    }
+    case 'rightThigh':
     case 'leftForearm':
     case 'rightForearm':
     case 'leftShin':
     case 'rightShin': {
-      g.roundRect(-7, 2, 6, 42, 3).fill({ color: shine, alpha: 0.12 });
-      g.roundRect(4, 4, 6, 46, 3).fill({ color: shade, alpha: 0.1 });
+      // Soft limb shading is rendered smoothly along the bent limb centerline by drawSeamlessBuiltinLimbs
       break;
     }
     case 'leftFoot':
@@ -1543,13 +1528,667 @@ function applyCharacter25DVolume(
   }
 }
 
+function darkenHex(color: number, factor: number): number {
+  const r = Math.max(0, Math.min(255, Math.round(((color >> 16) & 0xff) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((color >> 8) & 0xff) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((color & 0xff) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+/**
+ * True 2D side-profile human character facing +X (right).
+ * Mirrored automatically by visualFlip.scale.x when facing left.
+ */
+function drawHumanSidePart(
+  g: Graphics,
+  meta: BuiltinCharacterMeta,
+  boneId: BoneId
+): void {
+  const ink = 0x171a21;
+  const {
+    skin,
+    skinShade,
+    outfit,
+    outfitDark,
+    accent,
+    secondary,
+    hair,
+    hairHighlight,
+    shoe,
+    style,
+  } = meta;
+
+  switch (boneId) {
+    case 'body': {
+      // Lower skirt / pants in true lateral profile
+      if (
+        style === 'sari' ||
+        style === 'dewi' ||
+        style === 'perawat' ||
+        style === 'nenek' ||
+        style === 'hakim'
+      ) {
+        g.moveTo(-24, -12)
+          .lineTo(25, -12)
+          .lineTo(34, 32)
+          .quadraticCurveTo(2, 39, -30, 32)
+          .closePath()
+          .fill(secondary)
+          .stroke({ color: ink, width: 3 });
+        if (style !== 'hakim') {
+          g.moveTo(-28, 22)
+            .quadraticCurveTo(2, 28, 31, 22)
+            .stroke({ color: accent, width: style === 'nenek' ? 5 : 4 });
+        }
+      } else {
+        g.roundRect(-24, -12, 48, 34, 14)
+          .fill(secondary)
+          .stroke({ color: ink, width: 3 });
+      }
+
+      // True side-profile torso (curved chest toward +X, flatter back toward -X)
+      g.moveTo(-24, -96)
+        .quadraticCurveTo(-2, -106, 22, -96)
+        .quadraticCurveTo(33, -62, 26, -24)
+        .lineTo(24, 2)
+        .quadraticCurveTo(0, 10, -24, 2)
+        .quadraticCurveTo(-29, -46, -24, -96)
+        .closePath()
+        .fill(outfit)
+        .stroke({ color: ink, width: 3 });
+
+      // Subtle back-side shading for crisp volume
+      g.roundRect(-26, -90, 14, 88, 7).fill({ color: 0x0b0f18, alpha: 0.12 });
+
+      // Style-specific side-profile torso details
+      if (style === 'sunny' || style === 'raka') {
+        g.roundRect(10, -96, 15, 98, 6).fill(accent).stroke({ color: ink, width: 2 });
+        g.moveTo(10, -96).lineTo(10, 2).stroke({ color: outfitDark, width: 3 });
+        g.moveTo(8, -98).lineTo(22, -78).lineTo(2, -96).closePath().fill(outfitDark).stroke({ color: ink, width: 1.8 });
+      } else if (style === 'budi') {
+        g.roundRect(10, -96, 14, 98, 5).fill(accent).stroke({ color: ink, width: 2 });
+        g.moveTo(-18, -96).lineTo(20, 2).stroke({ color: secondary, width: 6 });
+        g.roundRect(-14, -46, 20, 18, 4).fill(outfitDark).stroke({ color: ink, width: 2 });
+      } else if (style === 'sari') {
+        g.moveTo(4, -98).lineTo(25, -62).lineTo(22, -96).closePath().fill(accent).stroke({ color: ink, width: 2 });
+        g.circle(23, -62, 5).fill(0xf06a82).stroke({ color: ink, width: 1.6 });
+        g.roundRect(-25, -6, 51, 10, 5).fill(0xf06a82).stroke({ color: ink, width: 2 });
+      } else if (style === 'dewi') {
+        g.moveTo(-16, -96).lineTo(26, -4).lineTo(12, 2).lineTo(-24, -76).closePath().fill(accent).stroke({ color: ink, width: 2 });
+        g.roundRect(-16, -100, 32, 11, 5).fill(outfitDark).stroke({ color: ink, width: 2 });
+      } else if (style === 'darma') {
+        for (const ry of [-76, -48, -22]) {
+          for (const rx of [-12, 10]) {
+            g.moveTo(rx, ry - 6).lineTo(rx + 6, ry).lineTo(rx, ry + 6).lineTo(rx - 6, ry).closePath().fill({ color: accent, alpha: 0.72 });
+          }
+        }
+        g.moveTo(22, -94).lineTo(22, 0).stroke({ color: outfitDark, width: 2.5 });
+      } else if (style === 'polisi' || style === 'satpam') {
+        g.roundRect(2, -74, 18, 18, 3).fill(outfitDark).stroke({ color: ink, width: 1.8 });
+        g.circle(12, -82, 5.5).fill(accent).stroke({ color: ink, width: 1.4 });
+        g.moveTo(-8, -96).quadraticCurveTo(18, -74, 12, -56).stroke({ color: accent, width: 2.8 });
+      } else if (style === 'tentara') {
+        g.ellipse(-10, -68, 12, 10).fill(0x2f3e24);
+        g.ellipse(10, -40, 13, 10).fill(0x6c5c3e);
+        g.ellipse(-4, -22, 12, 8).fill(0x354729);
+        g.moveTo(6, -98).lineTo(6, 2).stroke({ color: 0x262e1e, width: 6 });
+        g.roundRect(-25, -28, 51, 10, 3).fill(0x2f3626).stroke({ color: ink, width: 1.8 });
+      } else if (style === 'dokter') {
+        g.moveTo(12, -96).lineTo(25, -42).lineTo(25, -96).closePath().fill(accent).stroke({ color: ink, width: 1.8 });
+        g.moveTo(-4, -96).quadraticCurveTo(14, -56, 20, -46).stroke({ color: 0x242933, width: 3.8 });
+        g.circle(20, -46, 6).fill(0xb8c2d0).stroke({ color: ink, width: 1.8 });
+        g.roundRect(-4, -40, 18, 18, 3).fill(outfitDark).stroke({ color: ink, width: 1.6 });
+      } else if (style === 'perawat') {
+        g.moveTo(10, -98).lineTo(25, -72).lineTo(24, -96).closePath().fill(accent).stroke({ color: ink, width: 1.8 });
+        g.roundRect(-2, -68, 18, 16, 3).fill(accent).stroke({ color: ink, width: 1.5 });
+        g.rect(5, -64, 3.5, 9).fill(0xd94b4b);
+        g.rect(2.5, -61.5, 8.5, 3.5).fill(0xd94b4b);
+      } else if (style === 'pemadam') {
+        g.rect(-26, -52, 53, 10).fill(accent).stroke({ color: ink, width: 1.4 });
+        g.rect(-25, -22, 50, 10).fill(accent).stroke({ color: ink, width: 1.4 });
+      } else if (style === 'guru') {
+        g.moveTo(8, -98).lineTo(24, -76).lineTo(22, -96).closePath().fill(accent).stroke({ color: ink, width: 1.8 });
+        g.roundRect(-2, -68, 18, 17, 3).fill(outfitDark).stroke({ color: ink, width: 1.8 });
+        g.moveTo(4, -68).lineTo(4, -78).stroke({ color: 0x385c94, width: 3 });
+      } else if (style === 'koki') {
+        g.moveTo(6, -98).lineTo(25, -76).lineTo(22, -96).closePath().fill(accent).stroke({ color: ink, width: 1.8 });
+        for (const by of [-68, -50, -32]) {
+          g.circle(16, by, 3).fill(0x2d3138);
+        }
+        g.roundRect(-25, -14, 51, 24, 4).fill(accent).stroke({ color: ink, width: 2 });
+      } else if (style === 'petani') {
+        g.moveTo(0, -96).lineTo(0, 2).stroke({ color: outfitDark, width: 3, alpha: 0.6 });
+        for (const gy of [-72, -46, -20]) {
+          g.moveTo(-25, gy).lineTo(25, gy).stroke({ color: outfitDark, width: 3, alpha: 0.6 });
+        }
+        g.roundRect(-25, -12, 51, 18, 5).fill(accent).stroke({ color: ink, width: 2 });
+      } else if (style === 'proyek') {
+        g.rect(-26, -52, 53, 9).fill(accent).stroke({ color: ink, width: 1.2 });
+        g.rect(4, -98, 9, 98).fill(accent).stroke({ color: ink, width: 1.2 });
+      } else if (style === 'ojol') {
+        g.roundRect(10, -96, 15, 98, 5).fill(accent).stroke({ color: ink, width: 2 });
+        g.rect(-27, -52, 55, 8).fill(0xd9f5df);
+      } else if (style === 'hakim') {
+        g.roundRect(10, -98, 12, 32, 3).fill(accent).stroke({ color: ink, width: 1.8 });
+        g.roundRect(-22, -101, 44, 10, 4).fill(outfitDark).stroke({ color: ink, width: 1.8 });
+      } else if (style === 'pedagang') {
+        g.roundRect(4, -68, 22, 72, 6).fill(accent).stroke({ color: ink, width: 2.2 });
+        g.moveTo(8, -96).lineTo(8, -68).stroke({ color: accent, width: 5 });
+        g.roundRect(-24, -14, 50, 15, 5).fill(0x6e4a2d).stroke({ color: ink, width: 2 });
+      } else if (style === 'anak_sd') {
+        g.moveTo(10, -98).lineTo(25, -78).lineTo(24, -96).closePath().fill(0xf0f2f6).stroke({ color: ink, width: 1.8 });
+        g.poly([14, -84, 21, -84, 26, -30, 18, -20, 12, -32]).fill(accent).stroke({ color: ink, width: 1.6 });
+        g.roundRect(-25, -8, 51, 18, 4).fill(secondary).stroke({ color: ink, width: 2 });
+      } else if (style === 'nenek') {
+        g.moveTo(6, -98).lineTo(24, -56).lineTo(23, -96).closePath().fill(accent).stroke({ color: ink, width: 2 });
+        g.circle(21, -66, 4.5).fill(0xf2c15a).stroke({ color: ink, width: 1.4 });
+        g.circle(21, -46, 4.5).fill(0xf2c15a).stroke({ color: ink, width: 1.4 });
+      }
+
+      // Side-profile belt & front-edge buckle
+      g.roundRect(-25, -5, 51, 10, 4).fill(0x2a3347).stroke({ color: ink, width: 2 });
+      g.roundRect(14, -6, 13, 12, 3)
+        .fill(style === 'dewi' || style === 'darma' ? accent : 0xe5a035)
+        .stroke({ color: ink, width: 1.8 });
+      // Neck angled slightly forward
+      g.roundRect(-10, -118, 22, 25, 8).fill(skinShade).stroke({ color: ink, width: 2.8 });
+      break;
+    }
+
+    case 'head': {
+      // Back hair silhouettes trailing behind skull (-X)
+      if (style === 'sari') {
+        g.ellipse(-54, -72, 24, 34).fill(hair).stroke({ color: ink, width: 3 });
+        g.circle(-38, -94, 9).fill(0xf06a82).stroke({ color: ink, width: 2.2 });
+      } else if (style === 'dewi' || style === 'guru') {
+        g.moveTo(-48, -92)
+          .quadraticCurveTo(-56, -42, -38, style === 'guru' ? -24 : -8)
+          .lineTo(-4, -18)
+          .lineTo(-2, -98)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+      } else if (style === 'nenek') {
+        g.circle(-48, -92, 21).fill(hair).stroke({ color: ink, width: 3 });
+        g.moveTo(-64, -106).lineTo(-28, -80).stroke({ color: 0xf2c15a, width: 4, cap: 'round' });
+      }
+
+      // True side-profile head silhouette facing +X (rounded cranium + forehead + nose + chin!)
+      g.moveTo(-18, -4)
+        .quadraticCurveTo(-48, -14, -46, -54)
+        .quadraticCurveTo(-44, -102, 2, -102)
+        .quadraticCurveTo(38, -100, 42, -62)
+        // Subtle nose bridge + protruding cartoon nose pointing +X!
+        .lineTo(52, -44)
+        .quadraticCurveTo(54, -36, 43, -34)
+        // Upper lip / mouth curve / rounded chin
+        .lineTo(42, -16)
+        .quadraticCurveTo(38, -2, 10, -2)
+        .closePath()
+        .fill(skin)
+        .stroke({ color: ink, width: 3 });
+
+      // Side cheek highlight & subtle jawline shading
+      g.ellipse(8, -74, 15, 10).fill({ color: 0xfff8e6, alpha: 0.16 });
+      g.arc(-4, -36, 30, 0.85, 2.1).stroke({ color: 0x0b0f18, width: 7, alpha: 0.08, cap: 'round' });
+
+      // Single profile ear set toward the back-middle of the head
+      g.ellipse(-16, -46, 10, 13).fill(skinShade).stroke({ color: ink, width: 2.6 });
+      g.arc(-16, -46, 5, 1.2, 4.9).stroke({ color: 0xb97c56, width: 1.8, cap: 'round' });
+
+      // Side-profile hair & hats matching every single character style
+      if (style === 'sunny') {
+        g.moveTo(-42, -40)
+          .quadraticCurveTo(-56, -78, -32, -112)
+          .quadraticCurveTo(8, -128, 42, -96)
+          .lineTo(50, -78)
+          .quadraticCurveTo(28, -86, 12, -74)
+          .quadraticCurveTo(-12, -90, -18, -60)
+          .lineTo(-26, -38)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        g.moveTo(-18, -104).quadraticCurveTo(8, -114, 28, -100).stroke({ color: hairHighlight, width: 4, cap: 'round' });
+      } else if (style === 'sari') {
+        g.moveTo(-42, -38)
+          .quadraticCurveTo(-52, -104, -2, -116)
+          .quadraticCurveTo(38, -116, 44, -72)
+          .quadraticCurveTo(18, -88, -6, -74)
+          .quadraticCurveTo(-24, -64, -28, -36)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        g.moveTo(-16, -102).quadraticCurveTo(8, -112, 26, -98).stroke({ color: hairHighlight, width: 3.5, cap: 'round' });
+      } else if (style === 'budi') {
+        g.moveTo(-42, -44)
+          .lineTo(-52, -88)
+          .lineTo(-30, -104)
+          .lineTo(-14, -124)
+          .lineTo(8, -106)
+          .lineTo(30, -120)
+          .lineTo(44, -84)
+          .lineTo(-16, -76)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        g.roundRect(-45, -86, 86, 12, 5).fill(0xe5a035).stroke({ color: ink, width: 2.2 });
+      } else if (style === 'dewi') {
+        g.moveTo(-44, -28)
+          .quadraticCurveTo(-54, -108, -2, -114)
+          .quadraticCurveTo(40, -112, 43, -68)
+          .quadraticCurveTo(18, -84, -8, -74)
+          .quadraticCurveTo(-24, -62, -28, -28)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        g.moveTo(-2, -92).lineTo(26, -84).stroke({ color: accent, width: 4.5, cap: 'round' });
+        g.circle(26, -84, 4.5).fill(accent).stroke({ color: ink, width: 1.5 });
+      } else if (style === 'raka') {
+        g.moveTo(-42, -42)
+          .quadraticCurveTo(-52, -104, 0, -118)
+          .quadraticCurveTo(40, -118, 48, -78)
+          .quadraticCurveTo(22, -90, 0, -76)
+          .quadraticCurveTo(-20, -68, -26, -40)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        g.moveTo(-12, -104).quadraticCurveTo(12, -112, 30, -98).stroke({ color: hairHighlight, width: 4, cap: 'round' });
+      } else if (style === 'darma') {
+        g.roundRect(-42, -82, 24, 34, 8).fill(hair).stroke({ color: ink, width: 2.4 });
+        g.roundRect(-44, -122, 84, 40, 8).fill(0x20232b).stroke({ color: ink, width: 3 });
+        g.roundRect(-42, -89, 80, 6, 2).fill(accent);
+      } else if (style === 'polisi' || style === 'satpam') {
+        // Side-view peaked service cap with crisp forward brim visor!
+        g.roundRect(-46, -124, 90, 38, 13)
+          .fill(style === 'polisi' ? 0x3d3024 : 0x1a2c4f)
+          .stroke({ color: ink, width: 3 });
+        g.moveTo(-44, -90)
+          .lineTo(64, -84)
+          .quadraticCurveTo(60, -74, 34, -78)
+          .lineTo(-42, -82)
+          .closePath()
+          .fill(0x16191f)
+          .stroke({ color: ink, width: 2.4 });
+        g.circle(32, -106, 7).fill(style === 'polisi' ? 0xe5a035 : 0xeef2f6).stroke({ color: ink, width: 1.6 });
+      } else if (style === 'tentara') {
+        g.moveTo(-46, -84).quadraticCurveTo(-50, -130, 6, -126).quadraticCurveTo(48, -120, 44, -82).closePath().fill(0x264222).stroke({ color: ink, width: 3 });
+        g.roundRect(-44, -90, 88, 10, 4).fill(0x1b2419).stroke({ color: ink, width: 2 });
+        g.circle(24, -104, 6).fill(0xe5a035).stroke({ color: ink, width: 1.5 });
+      } else if (style === 'perawat') {
+        g.moveTo(-42, -40).quadraticCurveTo(-50, -104, -2, -110).quadraticCurveTo(38, -110, 42, -70).quadraticCurveTo(18, -86, -8, -74).quadraticCurveTo(-24, -64, -28, -40).closePath().fill(hair).stroke({ color: ink, width: 2.8 });
+        g.poly([-28, -104, -18, -134, 24, -130, 28, -100]).fill(0xffffff).stroke({ color: ink, width: 2.6 });
+        g.rect(2, -124, 7, 16).fill(0xd94b4b);
+        g.rect(-2.5, -119.5, 16, 7).fill(0xd94b4b);
+      } else if (style === 'pemadam') {
+        g.moveTo(-48, -78).quadraticCurveTo(-48, -134, 0, -132).quadraticCurveTo(46, -130, 48, -78).closePath().fill(outfit).stroke({ color: ink, width: 3 });
+        g.moveTo(-62, -74).lineTo(60, -78).quadraticCurveTo(56, -88, 42, -88).lineTo(-46, -86).closePath().fill(outfitDark).stroke({ color: ink, width: 2.4 });
+        g.roundRect(-6, -130, 20, 36, 5).fill(accent).stroke({ color: ink, width: 2 });
+      } else if (style === 'koki') {
+        g.circle(-20, -126, 20).fill(0xffffff).stroke({ color: ink, width: 2.8 });
+        g.circle(2, -136, 24).fill(0xffffff).stroke({ color: ink, width: 2.8 });
+        g.circle(24, -126, 20).fill(0xffffff).stroke({ color: ink, width: 2.8 });
+        g.roundRect(-36, -120, 74, 36, 6).fill(0xffffff).stroke({ color: ink, width: 2.8 });
+      } else if (style === 'petani') {
+        g.poly([-74, -84, 2, -144, 78, -82]).fill(0xe3c37f).stroke({ color: ink, width: 3 });
+        g.moveTo(-54, -98).lineTo(58, -96).moveTo(-30, -118).lineTo(34, -116).stroke({ color: 0xb8914b, width: 2.2 });
+        g.moveTo(-46, -84).quadraticCurveTo(2, -74, 48, -82).stroke({ color: 0x8c6239, width: 3 });
+      } else if (style === 'proyek') {
+        g.moveTo(-46, -80).quadraticCurveTo(-46, -132, 0, -130).quadraticCurveTo(44, -128, 46, -80).closePath().fill(0xf5c93b).stroke({ color: ink, width: 3 });
+        g.moveTo(-50, -78).lineTo(58, -78).quadraticCurveTo(56, -88, 40, -88).lineTo(-46, -86).closePath().fill(0xd9a818).stroke({ color: ink, width: 2.4 });
+        g.roundRect(0, -130, 14, 44, 5).fill(0xffe066).stroke({ color: ink, width: 1.8 });
+      } else if (style === 'ojol') {
+        g.moveTo(-46, -34)
+          .quadraticCurveTo(-58, -126, 0, -126)
+          .quadraticCurveTo(50, -124, 48, -72)
+          .lineTo(14, -76)
+          .quadraticCurveTo(-18, -70, -24, -30)
+          .closePath()
+          .fill(0x25a55f)
+          .stroke({ color: ink, width: 3 });
+        g.roundRect(14, -96, 38, 22, 8).fill({ color: 0xcbeeff, alpha: 0.52 }).stroke({ color: ink, width: 2 });
+        g.rect(-46, -108, 92, 8).fill(0x182026);
+      } else {
+        g.moveTo(-42, -40)
+          .quadraticCurveTo(-52, -108, -2, -116)
+          .quadraticCurveTo(40, -114, 44, -74)
+          .quadraticCurveTo(18, -88, -6, -74)
+          .quadraticCurveTo(-24, -64, -26, -38)
+          .closePath()
+          .fill(hair)
+          .stroke({ color: ink, width: 3 });
+        if (style === 'pedagang') {
+          g.roundRect(-45, -88, 88, 12, 5).fill(0xd94b4b).stroke({ color: ink, width: 2 });
+        }
+        g.moveTo(-14, -102).quadraticCurveTo(8, -112, 26, -98).stroke({ color: hairHighlight, width: 3.5, cap: 'round' });
+      }
+      break;
+    }
+
+    case 'leftUpperArm':
+    case 'rightUpperArm':
+    case 'leftThigh':
+    case 'rightThigh':
+      break;
+    case 'leftForearm':
+      g.roundRect(-11, 35, 22, 13, 5).fill(darkenHex(accent, 0.85)).stroke({ color: ink, width: 2.2 });
+      break;
+    case 'rightForearm':
+      g.roundRect(-11, 35, 22, 13, 5).fill(accent).stroke({ color: ink, width: 2.2 });
+      break;
+    case 'leftHand': {
+      const s = darkenHex(skin, 0.86);
+      g.circle(2, 13, 12.5).fill(s).stroke({ color: ink, width: 2.6 });
+      g.roundRect(6, 4, 11, 10, 5).fill(s).stroke({ color: ink, width: 2.1 });
+      g.circle(0, 2, 8).fill(s);
+      break;
+    }
+    case 'rightHand':
+      g.circle(2, 13, 12.5).fill(skin).stroke({ color: ink, width: 2.6 });
+      g.roundRect(6, 4, 11, 10, 5).fill(skin).stroke({ color: ink, width: 2.1 });
+      g.circle(0, 2, 8).fill(skin);
+      break;
+    case 'leftShin':
+      g.roundRect(-11.5, 36, 23, 24, 6).fill(darkenHex(accent, 0.85)).stroke({ color: ink, width: 2.3 });
+      g.roundRect(-11.5, 40, 23, 4, 2).fill(darkenHex(outfit, 0.85));
+      break;
+    case 'rightShin':
+      g.roundRect(-11.5, 36, 23, 24, 6).fill(accent).stroke({ color: ink, width: 2.3 });
+      g.roundRect(-11.5, 40, 23, 4, 2).fill(outfit);
+      break;
+    case 'leftFoot': {
+      const sh = darkenHex(shoe, 0.82);
+      g.moveTo(-14, 18)
+        .lineTo(-14, -2)
+        .lineTo(6, -2)
+        .quadraticCurveTo(22, 0, 34, 10)
+        .quadraticCurveTo(38, 19, 26, 21)
+        .lineTo(-12, 21)
+        .closePath()
+        .fill(sh)
+        .stroke({ color: ink, width: 2.8 });
+      g.roundRect(-14, 15, 48, 6.5, 3).fill(darkenHex(outfit, 0.82)).stroke({ color: ink, width: 2 });
+      break;
+    }
+    case 'rightFoot':
+      g.moveTo(-14, 18)
+        .lineTo(-14, -2)
+        .lineTo(6, -2)
+        .quadraticCurveTo(22, 0, 34, 10)
+        .quadraticCurveTo(38, 19, 26, 21)
+        .lineTo(-12, 21)
+        .closePath()
+        .fill(shoe)
+        .stroke({ color: ink, width: 2.8 });
+      g.roundRect(-14, 15, 48, 6.5, 3).fill(outfit).stroke({ color: ink, width: 2 });
+      break;
+  }
+}
+
+function drawCowSidePart(g: Graphics, boneId: BoneId): void {
+  const ink = 0x171a21;
+  const white = 0xfaf7f2;
+  const spot = 0x2d2926;
+  const pink = 0xf2a3ad;
+  const horn = 0xe8c99b;
+  const bell = 0xe5a035;
+  const hoof = 0x3b322c;
+
+  switch (boneId) {
+    case 'body':
+      // Swinging tail rising from back (-X)
+      g.moveTo(-36, -6)
+        .quadraticCurveTo(-70, 6, -62, 42)
+        .stroke({ color: white, width: 9, cap: 'round' });
+      g.moveTo(-36, -6)
+        .quadraticCurveTo(-70, 6, -62, 42)
+        .stroke({ color: ink, width: 2.4, cap: 'round' });
+      g.ellipse(-62, 46, 9, 13).fill(spot).stroke({ color: ink, width: 2.4 });
+      // Plump side-view cow torso
+      g.roundRect(-38, -100, 76, 122, 36).fill(white).stroke({ color: ink, width: 3.2 });
+      g.ellipse(-12, -52, 20, 24).fill(spot);
+      g.ellipse(16, -24, 14, 16).fill(spot);
+      g.ellipse(18, -12, 16, 18).fill(pink).stroke({ color: ink, width: 2 });
+      g.roundRect(-28, -106, 58, 14, 7).fill(0xd94b4b).stroke({ color: ink, width: 2.4 });
+      g.circle(26, -86, 10).fill(bell).stroke({ color: ink, width: 2.2 });
+      break;
+    case 'head':
+      // Curved horn & floppy ear on back-top
+      g.moveTo(-16, -98).quadraticCurveTo(-36, -128, -18, -134).quadraticCurveTo(-4, -124, -4, -102).closePath().fill(horn).stroke({ color: ink, width: 2.8 });
+      g.ellipse(-26, -74, 22, 12).fill(white).stroke({ color: ink, width: 2.8 });
+      g.ellipse(-26, -74, 13, 6).fill(pink);
+      // True side-profile cow head with forward pink snout pointing +X
+      g.roundRect(-42, -100, 78, 96, 36).fill(white).stroke({ color: ink, width: 3.2 });
+      g.ellipse(-4, -64, 20, 24).fill(spot);
+      g.roundRect(12, -46, 48, 44, 20).fill(pink).stroke({ color: ink, width: 2.8 });
+      g.ellipse(42, -30, 5.5, 4).fill(0x6e3a42);
+      break;
+    case 'leftUpperArm':
+    case 'rightUpperArm':
+      g.ellipse(0, 24, 9, 12).fill(spot);
+      break;
+    case 'leftThigh':
+    case 'rightThigh':
+      g.ellipse(0, 22, 10, 14).fill(spot);
+      break;
+    case 'leftHand':
+      g.roundRect(-10, 0, 26, 22, 7).fill(darkenHex(hoof, 0.85)).stroke({ color: ink, width: 2.5 });
+      break;
+    case 'rightHand':
+      g.roundRect(-10, 0, 26, 22, 7).fill(hoof).stroke({ color: ink, width: 2.5 });
+      break;
+    case 'leftFoot':
+      g.roundRect(-12, -2, 34, 22, 8).fill(darkenHex(hoof, 0.85)).stroke({ color: ink, width: 2.6 });
+      break;
+    case 'rightFoot':
+      g.roundRect(-12, -2, 34, 22, 8).fill(hoof).stroke({ color: ink, width: 2.6 });
+      break;
+    default:
+      break;
+  }
+}
+
+function drawBirdSidePart(g: Graphics, boneId: BoneId): void {
+  const ink = 0x171a21;
+  const blue = 0x4ca6e0;
+  const blueDark = 0x2a76aa;
+  const belly = 0xfbe5a2;
+  const orange = 0xf0932b;
+  const crest = 0xf5b942;
+
+  switch (boneId) {
+    case 'body':
+      // Sweeping tail feathers projecting cleanly backward (-X)
+      g.moveTo(-22, -14)
+        .lineTo(-76, -8)
+        .lineTo(-68, 12)
+        .lineTo(-78, 28)
+        .lineTo(-24, 16)
+        .closePath()
+        .fill(blueDark)
+        .stroke({ color: ink, width: 2.8 });
+      // Side-profile plump bird body facing +X
+      g.ellipse(0, -44, 42, 62).fill(blue).stroke({ color: ink, width: 3.2 });
+      // Cream chest curving along front edge (+X)
+      g.ellipse(16, -34, 24, 44).fill(belly).stroke({ color: ink, width: 2 });
+      break;
+    case 'head':
+      // Crest sweeping backward
+      g.moveTo(-8, -96)
+        .quadraticCurveTo(-34, -124, -14, -122)
+        .quadraticCurveTo(-18, -138, 2, -120)
+        .quadraticCurveTo(10, -130, 14, -96)
+        .closePath()
+        .fill(crest)
+        .stroke({ color: ink, width: 2.8 });
+      g.circle(4, -52, 46).fill(blue).stroke({ color: ink, width: 3.2 });
+      g.ellipse(20, -44, 22, 24).fill({ color: belly, alpha: 0.45 });
+      break;
+    case 'leftUpperArm':
+      g.moveTo(-2, -10).quadraticCurveTo(-28, 14, -16, 56).quadraticCurveTo(8, 60, 14, 28).closePath().fill(darkenHex(blueDark, 0.85)).stroke({ color: ink, width: 2.6 });
+      break;
+    case 'rightUpperArm':
+      g.moveTo(-2, -10).quadraticCurveTo(-28, 14, -16, 56).quadraticCurveTo(8, 60, 14, 28).closePath().fill(blueDark).stroke({ color: ink, width: 2.8 });
+      break;
+    case 'leftForearm':
+    case 'rightForearm':
+      g.moveTo(-2, -6).quadraticCurveTo(-24, 16, -12, 54).quadraticCurveTo(8, 54, 12, 26).closePath().fill(blue).stroke({ color: ink, width: 2.6 });
+      break;
+    case 'leftHand':
+    case 'rightHand':
+      g.moveTo(0, -4).quadraticCurveTo(-16, 12, -10, 32).quadraticCurveTo(6, 26, 8, 6).closePath().fill(crest).stroke({ color: ink, width: 2.4 });
+      break;
+    case 'leftFoot':
+    case 'rightFoot':
+      g.moveTo(-12, 16).lineTo(0, 0).lineTo(28, 12).moveTo(0, 0).lineTo(22, 20).stroke({ color: orange, width: 8.5, cap: 'round' });
+      g.moveTo(-12, 16).lineTo(0, 0).lineTo(28, 12).moveTo(0, 0).lineTo(22, 20).stroke({ color: ink, width: 2.1, cap: 'round' });
+      break;
+    default:
+      break;
+  }
+}
+
+function drawCatSidePart(g: Graphics, boneId: BoneId): void {
+  const ink = 0x171a21;
+  const orange = 0xf29938;
+  const stripe = 0xc96914;
+  const cream = 0xfff3de;
+  const pink = 0xf2a3ad;
+  const bell = 0xe5a035;
+
+  switch (boneId) {
+    case 'body':
+      // Curled tail arching dramatically behind (-X)
+      g.moveTo(-26, -2)
+        .bezierCurveTo(-78, 8, -92, -48, -56, -74)
+        .stroke({ color: orange, width: 15, cap: 'round' });
+      g.moveTo(-26, -2)
+        .bezierCurveTo(-78, 8, -92, -48, -56, -74)
+        .stroke({ color: ink, width: 2.8, cap: 'round' });
+      g.circle(-56, -74, 6).fill(cream);
+      // Side-profile plump cat torso
+      g.roundRect(-34, -98, 68, 118, 34).fill(orange).stroke({ color: ink, width: 3.2 });
+      g.ellipse(18, -32, 16, 40).fill(cream);
+      g.roundRect(-32, -66, 20, 8, 4).fill(stripe);
+      g.roundRect(-32, -48, 16, 8, 4).fill(stripe);
+      g.roundRect(-24, -104, 52, 12, 6).fill(0xd94b4b).stroke({ color: ink, width: 2.2 });
+      g.circle(24, -86, 8.5).fill(bell).stroke({ color: ink, width: 2 });
+      break;
+    case 'head':
+      // Back ear slightly behind
+      g.poly([-8, -86, -12, -132, 18, -96]).fill(darkenHex(orange, 0.88)).stroke({ color: ink, width: 2.8 });
+      // Fluffy side cat head + forward muzzle pointing +X
+      g.roundRect(-42, -98, 84, 92, 40).fill(orange).stroke({ color: ink, width: 3.2 });
+      g.ellipse(34, -28, 22, 18).fill(cream).stroke({ color: ink, width: 2.4 });
+      // Front pointy ear
+      g.poly([-28, -82, -24, -132, 8, -98]).fill(orange).stroke({ color: ink, width: 3 });
+      g.poly([-22, -92, -20, -118, -4, -98]).fill(pink);
+      // Side tabby stripes
+      g.roundRect(-34, -76, 16, 7, 3.5).fill(stripe);
+      g.roundRect(-34, -60, 14, 7, 3.5).fill(stripe);
+      // Pink nose on front tip + whiskers pointing right
+      g.poly([46, -34, 56, -32, 48, -24]).fill(pink).stroke({ color: ink, width: 1.5 });
+      g.moveTo(32, -28).lineTo(66, -34).moveTo(32, -22).lineTo(66, -18).stroke({ color: ink, width: 2.2, cap: 'round' });
+      break;
+    case 'leftUpperArm':
+    case 'rightUpperArm':
+    case 'leftThigh':
+    case 'rightThigh':
+      g.roundRect(-10, 18, 10, 7, 3.5).fill(stripe);
+      break;
+    case 'leftForearm':
+    case 'rightForearm':
+    case 'leftShin':
+    case 'rightShin':
+      g.roundRect(-11, 32, 22, 16, 8).fill(cream);
+      break;
+    case 'leftHand':
+      g.circle(3, 12, 12.5).fill(darkenHex(cream, 0.88)).stroke({ color: ink, width: 2.6 });
+      g.circle(0, 2, 8).fill(darkenHex(cream, 0.88));
+      break;
+    case 'rightHand':
+      g.circle(3, 12, 12.5).fill(cream).stroke({ color: ink, width: 2.6 });
+      g.circle(0, 2, 8).fill(cream);
+      break;
+    case 'leftFoot':
+      g.roundRect(-12, -2, 34, 22, 11).fill(darkenHex(cream, 0.88)).stroke({ color: ink, width: 2.6 });
+      break;
+    case 'rightFoot':
+      g.roundRect(-12, -2, 34, 22, 11).fill(cream).stroke({ color: ink, width: 2.6 });
+      break;
+  }
+}
+
+function drawFishSidePart(g: Graphics, boneId: BoneId): void {
+  const ink = 0x171a21;
+  const orange = 0xf47c32;
+  const gold = 0xffb84d;
+  const cream = 0xfdf1d6;
+  const deep = 0xd25517;
+
+  switch (boneId) {
+    case 'body':
+      // Classic sweeping goldfish tail behind (-X)
+      g.moveTo(-40, -40)
+        .quadraticCurveTo(-96, -86, -88, -36)
+        .quadraticCurveTo(-96, 12, -40, -24)
+        .closePath()
+        .fill(gold)
+        .stroke({ color: ink, width: 2.8 });
+      // Top dorsal fin
+      g.moveTo(-26, -86).quadraticCurveTo(-8, -134, 20, -88).closePath().fill(gold).stroke({ color: ink, width: 2.6 });
+      // Streamlined side-profile fish body
+      g.ellipse(2, -40, 58, 52).fill(orange).stroke({ color: ink, width: 3.2 });
+      g.ellipse(10, -24, 34, 28).fill(cream);
+      g.ellipse(-18, -58, 16, 12).fill(deep);
+      for (const [sx, sy] of [
+        [-12, -42],
+        [8, -42],
+        [-2, -24],
+      ]) {
+        g.arc(sx, sy, 8.5, 0.2, Math.PI - 0.2).stroke({ color: 0xdf9b55, width: 2.2 });
+      }
+      break;
+    case 'head':
+      g.ellipse(8, -44, 52, 46).fill(orange).stroke({ color: ink, width: 3.2 });
+      g.ellipse(-4, -68, 18, 9).fill({ color: cream, alpha: 0.72 });
+      g.arc(-18, -32, 16, Math.PI - 0.7, Math.PI + 0.7).stroke({ color: deep, width: 3, cap: 'round' });
+      break;
+    case 'leftUpperArm':
+    case 'rightUpperArm':
+      g.moveTo(0, -4).quadraticCurveTo(-30, 8, -28, 44).quadraticCurveTo(-2, 48, 8, 20).closePath().fill(gold).stroke({ color: ink, width: 2.4 });
+      break;
+    case 'leftThigh':
+    case 'rightThigh':
+      g.moveTo(0, -4).quadraticCurveTo(-22, 18, -16, 48).quadraticCurveTo(4, 48, 8, 18).closePath().fill(gold).stroke({ color: ink, width: 2.4 });
+      break;
+    default:
+      break;
+  }
+}
+
 export function buildBuiltinPartGraphics(
   characterId: string,
   boneId: BoneId,
-  rigId?: string
+  rigId?: string,
+  view: CharacterViewProfile = 'front'
 ): Graphics {
   const g = new Graphics();
   const meta = getBuiltinMeta(characterId, rigId) ?? BUILTIN_CHARACTER_META[0];
+
+  if (view === 'side') {
+    if (meta.species === 'cow') {
+      drawCowSidePart(g, boneId);
+    } else if (meta.species === 'bird') {
+      drawBirdSidePart(g, boneId);
+    } else if (meta.species === 'fish') {
+      drawFishSidePart(g, boneId);
+    } else if (meta.species === 'cat') {
+      drawCatSidePart(g, boneId);
+    } else {
+      drawHumanSidePart(g, meta, boneId);
+    }
+    return g;
+  }
 
   if (meta.species === 'cow') {
     drawCowPart(g, boneId);
@@ -1566,25 +2205,589 @@ export function buildBuiltinPartGraphics(
   return g;
 }
 
+export interface SeamlessLimbLayers {
+  backArm: Graphics;
+  frontArm: Graphics;
+  leftLeg: Graphics;
+  rightLeg: Graphics;
+  hipWeld: Graphics;
+  shoulderWeld: Graphics;
+}
+
+interface JointPt {
+  x: number;
+  y: number;
+}
+
+function drawCapsuleChain(
+  g: Graphics,
+  a: JointPt,
+  b: JointPt,
+  c: JointPt,
+  upperWidth: number,
+  lowerWidth: number,
+  upperFill: number,
+  lowerFill: number,
+  ink: number,
+  outlineWidth: number
+): void {
+  // Pass 1: Continuous outer ink silhouette with rounded caps & joins (zero internal joint seams!)
+  if (upperFill === lowerFill && Math.abs(upperWidth - lowerWidth) < 3) {
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .lineTo(c.x, c.y)
+      .stroke({
+        color: ink,
+        width: (upperWidth + lowerWidth) * 0.5 + outlineWidth * 2,
+        cap: 'round',
+        join: 'round',
+      });
+  } else {
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .stroke({ color: ink, width: upperWidth + outlineWidth * 2, cap: 'round' });
+    g.moveTo(b.x, b.y)
+      .lineTo(c.x, c.y)
+      .stroke({ color: ink, width: lowerWidth + outlineWidth * 2, cap: 'round' });
+  }
+
+  // Pass 2: Seamless interior fill (merges shoulder-elbow-wrist and hip-knee-ankle smoothly!)
+  if (upperFill === lowerFill) {
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .lineTo(c.x, c.y)
+      .stroke({
+        color: upperFill,
+        width: Math.max(upperWidth, lowerWidth) - 0.5,
+        cap: 'round',
+        join: 'round',
+      });
+  } else {
+    // Draw lower segment (skin/shin) first, then overlap rounded sleeve/shorts hem cleanly over joint
+    g.moveTo(b.x, b.y)
+      .lineTo(c.x, c.y)
+      .stroke({ color: lowerFill, width: lowerWidth, cap: 'round' });
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .stroke({ color: upperFill, width: upperWidth, cap: 'round' });
+    // Soft hem shadow ring right under sleeve/shorts cuff
+    g.circle(b.x, b.y, upperWidth * 0.44).fill({ color: upperFill, alpha: 0.96 });
+  }
+
+  // Pass 3: Subtle 2.5D cylindrical sheen gliding along the bent limb centerline
+  const dx1 = b.x - a.x;
+  const dy1 = b.y - a.y;
+  const len1 = Math.max(1, Math.hypot(dx1, dy1));
+  const nx1 = -dy1 / len1;
+  const ny1 = dx1 / len1;
+  const off1 = upperWidth * 0.2;
+  g.moveTo(a.x + nx1 * off1, a.y + ny1 * off1)
+    .lineTo(b.x + nx1 * off1, b.y + ny1 * off1)
+    .stroke({
+      color: 0xfff8e6,
+      width: Math.max(3, upperWidth * 0.22),
+      cap: 'round',
+      alpha: 0.14,
+    });
+}
+
+function drawLimbWeldCap(
+  g: Graphics,
+  p: JointPt,
+  torsoRef: JointPt,
+  radius: number,
+  fill: number,
+  ink: number,
+  drawCrease = true
+): void {
+  // Smooth fill patch overlapping the shoulder/hip seam so limb grows directly from torso
+  const mx = p.x * 0.72 + torsoRef.x * 0.28;
+  const my = p.y * 0.78 + torsoRef.y * 0.22;
+  g.ellipse(mx, my, radius * 1.15, radius * 0.96).fill(fill);
+  g.circle(p.x, p.y, radius * 0.95).fill(fill);
+
+  if (drawCrease) {
+    // Delicate armpit fold only on underside — reads like a hand-drawn 2D cartoon rig
+    const side = p.x >= torsoRef.x ? 1 : -1;
+    g.moveTo(p.x - side * (radius * 0.75), p.y + radius * 0.85)
+      .quadraticCurveTo(
+        p.x - side * (radius * 0.25),
+        p.y + radius * 0.35,
+        p.x - side * (radius * 0.8),
+        p.y + radius * 0.1
+      )
+      .stroke({ color: ink, width: 2, cap: 'round', alpha: 0.5 });
+  }
+}
+
+/**
+ * Draws seamless dual-pass limbs (shoulders, elbows, wrists, hips/waist, knees, ankles)
+ * using live FK world bone coordinates for starter-vector-rig characters.
+ */
+export function drawSeamlessBuiltinLimbs(
+  layers: SeamlessLimbLayers,
+  wbMap: Record<BoneId, JointPt>,
+  characterId: string,
+  rigId?: string,
+  view: CharacterViewProfile = 'front'
+): void {
+  layers.backArm.clear();
+  layers.frontArm.clear();
+  layers.leftLeg.clear();
+  layers.rightLeg.clear();
+  layers.hipWeld.clear();
+  layers.shoulderWeld.clear();
+
+  const meta = getBuiltinMeta(characterId, rigId) ?? BUILTIN_CHARACTER_META[0];
+  if (meta.species === 'fish') return;
+
+  const ink = 0x171a21;
+  const isSide = view === 'side';
+  const body = wbMap.body;
+  const lUA = wbMap.leftUpperArm;
+  const lFA = wbMap.leftForearm;
+  const lH = wbMap.leftHand;
+  const rUA = wbMap.rightUpperArm;
+  const rFA = wbMap.rightForearm;
+  const rH = wbMap.rightHand;
+  const lTh = wbMap.leftThigh;
+  const lSh = wbMap.leftShin;
+  const lFt = wbMap.leftFoot;
+  const rTh = wbMap.rightThigh;
+  const rSh = wbMap.rightShin;
+  const rFt = wbMap.rightFoot;
+
+  if (meta.species === 'bird') {
+    drawCapsuleChain(
+      layers.leftLeg,
+      lTh,
+      lSh,
+      lFt,
+      14,
+      11,
+      isSide ? darkenHex(0xf0932b, 0.84) : 0xf0932b,
+      isSide ? darkenHex(0xf0932b, 0.84) : 0xf0932b,
+      ink,
+      2.3
+    );
+    drawCapsuleChain(layers.rightLeg, rTh, rSh, rFt, 14, 11, 0xf0932b, 0xf0932b, ink, 2.3);
+    return;
+  }
+
+  let upperArmFill = meta.outfit;
+  let forearmFill = meta.outfit;
+  let shoulderFill = meta.outfit;
+  let thighFill = meta.secondary;
+  let shinFill = meta.secondary;
+  let hipFill = meta.secondary;
+  let armUpperW = isSide ? 22 : 24;
+  let armLowerW = isSide ? 20 : 22;
+  let legUpperW = isSide ? 26 : 28;
+  let legLowerW = isSide ? 21 : 22;
+  let isSkirt = false;
+
+  if (meta.species === 'cow') {
+    upperArmFill = 0xfaf7f2;
+    forearmFill = 0xfaf7f2;
+    shoulderFill = 0xfaf7f2;
+    thighFill = 0xfaf7f2;
+    shinFill = 0xfaf7f2;
+    hipFill = 0xfaf7f2;
+    armUpperW = isSide ? 24 : 26;
+    armLowerW = isSide ? 22 : 24;
+    legUpperW = isSide ? 28 : 30;
+    legLowerW = isSide ? 23 : 25;
+  } else if (meta.species === 'cat') {
+    upperArmFill = 0xf29938;
+    forearmFill = 0xf29938;
+    shoulderFill = 0xf29938;
+    thighFill = 0xf29938;
+    shinFill = 0xf29938;
+    hipFill = 0xf29938;
+    armUpperW = isSide ? 24 : 26;
+    armLowerW = isSide ? 21 : 23;
+    legUpperW = isSide ? 26 : 28;
+    legLowerW = isSide ? 21 : 23;
+  } else {
+    forearmFill = meta.style === 'budi' ? meta.skin : meta.outfit;
+    shinFill =
+      meta.style === 'raka' || meta.style === 'darma' ? meta.secondary : meta.skin;
+    isSkirt =
+      meta.style === 'sari' ||
+      meta.style === 'dewi' ||
+      meta.style === 'perawat' ||
+      meta.style === 'nenek' ||
+      meta.style === 'hakim';
+  }
+
+  // Far limbs slightly shaded in side view so swinging arms/legs read with crystal-clear 2.5D depth
+  const backUpperArmFill = isSide ? darkenHex(upperArmFill, 0.84) : upperArmFill;
+  const backForearmFill = isSide ? darkenHex(forearmFill, 0.84) : forearmFill;
+  const backThighFill = isSide ? darkenHex(thighFill, 0.82) : thighFill;
+  const backShinFill = isSide ? darkenHex(shinFill, 0.82) : shinFill;
+
+  // Back arm (left / far)
+  drawCapsuleChain(
+    layers.backArm,
+    lUA,
+    lFA,
+    lH,
+    armUpperW,
+    armLowerW,
+    backUpperArmFill,
+    backForearmFill,
+    ink,
+    2.6
+  );
+  // Front arm (right / near)
+  drawCapsuleChain(
+    layers.frontArm,
+    rUA,
+    rFA,
+    rH,
+    armUpperW,
+    armLowerW,
+    upperArmFill,
+    forearmFill,
+    ink,
+    2.6
+  );
+  // Legs (left / far & right / near)
+  drawCapsuleChain(
+    layers.leftLeg,
+    lTh,
+    lSh,
+    lFt,
+    legUpperW,
+    legLowerW,
+    backThighFill,
+    backShinFill,
+    ink,
+    2.6
+  );
+  drawCapsuleChain(
+    layers.rightLeg,
+    rTh,
+    rSh,
+    rFt,
+    legUpperW,
+    legLowerW,
+    thighFill,
+    shinFill,
+    ink,
+    2.6
+  );
+
+  // Seamless shoulder welds
+  const torsoShoulderCenter: JointPt = {
+    x: (lUA.x + rUA.x) * 0.5,
+    y: (lUA.y + rUA.y) * 0.5 + 4,
+  };
+  drawLimbWeldCap(
+    layers.shoulderWeld,
+    rUA,
+    torsoShoulderCenter,
+    armUpperW * (isSide ? 0.52 : 0.5),
+    shoulderFill,
+    ink,
+    meta.species === 'human' && !isSide
+  );
+  if (!isSide) {
+    drawLimbWeldCap(
+      layers.shoulderWeld,
+      lUA,
+      torsoShoulderCenter,
+      armUpperW * 0.44,
+      shoulderFill,
+      ink,
+      false
+    );
+  }
+
+  // Seamless waist / pelvis / hip bridge
+  if (!isSkirt) {
+    const hipMidX = (lTh.x + rTh.x) * 0.5;
+    const hipMidY = (lTh.y + rTh.y) * 0.5;
+    if (isSide) {
+      layers.hipWeld.ellipse(hipMidX, hipMidY + 8, 22, 11).fill(hipFill);
+      layers.hipWeld.circle(rTh.x, rTh.y + 6, legUpperW * 0.48).fill(hipFill);
+    } else if (meta.species === 'human') {
+      // Keep belt & buckle (y <= 5) 100% crisp while blending lower pants into both thighs seamlessly
+      layers.hipWeld.ellipse(hipMidX, hipMidY + 9, 34, 12).fill(hipFill);
+      layers.hipWeld.circle(lTh.x, lTh.y + 6, legUpperW * 0.5).fill(hipFill);
+      layers.hipWeld.circle(rTh.x, rTh.y + 6, legUpperW * 0.5).fill(hipFill);
+      layers.hipWeld.ellipse(body.x, body.y + 11, 28, 9).fill(hipFill);
+    } else {
+      layers.hipWeld.ellipse(hipMidX, hipMidY + 4, 33, 13).fill(hipFill);
+      layers.hipWeld.circle(lTh.x, lTh.y + 2, legUpperW * 0.49).fill(hipFill);
+      layers.hipWeld.circle(rTh.x, rTh.y + 2, legUpperW * 0.49).fill(hipFill);
+    }
+  }
+}
+
+export interface FaceOverlayLayers {
+  eyes: Graphics;
+  brows: Graphics;
+  mouth: Graphics;
+  extras?: Graphics;
+}
+
+export function drawBuiltinFaceLayers(
+  layers: FaceOverlayLayers,
+  expression: ExpressionId,
+  elapsedTime: number,
+  characterId: string,
+  rigId?: string,
+  isTalking = false,
+  blinkOpenOverride?: number,
+  view: CharacterViewProfile = 'front'
+): void {
+  const extrasG = layers.extras ?? layers.eyes;
+  const cleared = new Set<Graphics>();
+  for (const target of [extrasG, layers.eyes, layers.brows, layers.mouth]) {
+    if (!cleared.has(target)) {
+      target.clear();
+      cleared.add(target);
+    }
+  }
+  if (view === 'side') {
+    drawBuiltinSideFaceInternal(
+      layers.eyes,
+      layers.brows,
+      layers.mouth,
+      extrasG,
+      expression,
+      elapsedTime,
+      characterId,
+      rigId,
+      isTalking,
+      blinkOpenOverride
+    );
+    return;
+  }
+  drawBuiltinFaceInternal(
+    layers.eyes,
+    layers.brows,
+    layers.mouth,
+    extrasG,
+    expression,
+    elapsedTime,
+    characterId,
+    rigId,
+    isTalking,
+    blinkOpenOverride
+  );
+}
+
 export function drawBuiltinFaceOverlay(
   g: Graphics,
   expression: ExpressionId,
   elapsedTime: number,
   characterId: string,
   rigId?: string,
-  isTalking = false
+  isTalking = false,
+  blinkOpenOverride?: number,
+  view: CharacterViewProfile = 'front'
 ): void {
   g.clear();
+  if (view === 'side') {
+    drawBuiltinSideFaceInternal(
+      g,
+      g,
+      g,
+      g,
+      expression,
+      elapsedTime,
+      characterId,
+      rigId,
+      isTalking,
+      blinkOpenOverride
+    );
+    return;
+  }
+  drawBuiltinFaceInternal(
+    g,
+    g,
+    g,
+    g,
+    expression,
+    elapsedTime,
+    characterId,
+    rigId,
+    isTalking,
+    blinkOpenOverride
+  );
+}
+
+function drawBuiltinSideFaceInternal(
+  eyesG: Graphics,
+  browsG: Graphics,
+  mouthG: Graphics,
+  extrasG: Graphics,
+  expression: ExpressionId,
+  elapsedTime: number,
+  characterId: string,
+  rigId?: string,
+  isTalking = false,
+  blinkOpenOverride?: number
+): void {
   const meta = getBuiltinMeta(characterId, rigId) ?? BUILTIN_CHARACTER_META[0];
-  const face = evaluateFaceExpression(expression, elapsedTime, isTalking);
+  const face = evaluateFaceExpression(
+    expression,
+    elapsedTime,
+    isTalking,
+    blinkOpenOverride
+  );
+  const ink = 0x171a21;
+
+  // Cheek blush on the visible side face
+  if (face.showBlush && meta.species !== 'cow') {
+    extrasG.ellipse(16, 12, 10, 5.5).fill({ color: 0xea7a7a, alpha: 0.44 });
+  }
+
+  // Single expressive side-profile eye looking forward (+X)
+  const eyeX = meta.species === 'bird' ? 22 : meta.species === 'fish' ? 30 : 20;
+  const eyeY = meta.species === 'cow' ? -14 : meta.species === 'fish' ? -6 : -6;
+  const eyeW = meta.species === 'fish' ? 11.5 : 9.8;
+  const open = face.rightEyeOpen;
+  const h = Math.max(2, (meta.species === 'fish' ? 12.5 : 11.5) * open);
+
+  if (open <= 0.14) {
+    eyesG
+      .moveTo(eyeX - 8, eyeY + 2)
+      .quadraticCurveTo(eyeX + 1, eyeY + 8, eyeX + 9, eyeY + 2)
+      .stroke({ color: ink, width: 3.2, cap: 'round' });
+  } else {
+    eyesG
+      .ellipse(eyeX, eyeY, eyeW, h)
+      .fill(0xffffff)
+      .stroke({ color: ink, width: 2.4 });
+    const pr = (meta.species === 'fish' ? 5.8 : 5) * face.pupilScale;
+    // Pupil shifted slightly toward +X so character looks forward!
+    eyesG
+      .circle(eyeX + 2.4, eyeY + 0.5, Math.max(0.8, Math.min(pr, h - 0.8)))
+      .fill(ink);
+    if (h > 5) {
+      eyesG.circle(eyeX + 0.8, eyeY - 2.5, 2).fill(0xffffff);
+    }
+  }
+
+  // Profile glasses lens + temple arm reaching back to ear
+  if (meta.style === 'raka' || meta.style === 'guru' || meta.style === 'nenek') {
+    const gc = meta.style === 'guru' ? 0x4b3526 : meta.style === 'nenek' ? 0x9c6e2c : 0x1b2029;
+    extrasG.ellipse(eyeX + 4, eyeY, 12, 14).stroke({ color: gc, width: 2.6 });
+    extrasG.moveTo(eyeX - 8, eyeY).lineTo(-14, eyeY + 4).stroke({ color: gc, width: 2.6 });
+  }
+
+  // Profile eyebrow
+  const browY = (meta.species === 'cow' ? -30 : -24) + face.browOffsetY;
+  const dx = Math.cos(face.browRightTilt) * 11;
+  const dy = Math.sin(face.browRightTilt) * 11;
+  const browColor =
+    meta.species === 'human'
+      ? meta.hair
+      : meta.species === 'cow'
+      ? 0x2d2926
+      : meta.species === 'cat'
+      ? 0x8a450e
+      : 0x5c3614;
+  browsG
+    .moveTo(eyeX - dx, browY - dy)
+    .lineTo(eyeX + dx, browY + dy)
+    .stroke({ color: browColor, width: meta.style === 'darma' ? 5 : 4.2, cap: 'round' });
+
+  // Pak Darma's side-profile white mustache
+  if (meta.style === 'darma') {
+    extrasG
+      .moveTo(22, 14)
+      .quadraticCurveTo(36, 8, 43, 15)
+      .quadraticCurveTo(36, 20, 22, 17)
+      .closePath()
+      .fill(0xe4e8ef)
+      .stroke({ color: ink, width: 1.8 });
+  }
+
+  // Profile beak for birds (pointing boldly +X!)
+  if (meta.species === 'bird') {
+    const mOpen = Math.max(0.03, face.mouthOpen);
+    const by = 4;
+    const drop = mOpen * 16;
+    mouthG
+      .moveTo(42, by - 9)
+      .lineTo(74, by + 1 - mOpen * 4)
+      .lineTo(42, by + 5)
+      .closePath()
+      .fill(0xf59e2d)
+      .stroke({ color: ink, width: 2.4 });
+    mouthG
+      .moveTo(42, by + 5)
+      .lineTo(68, by + 7 + drop)
+      .lineTo(40, by + 14 + drop * 0.4)
+      .closePath()
+      .fill(mOpen > 0.25 ? 0xd96b27 : 0xe5861e)
+      .stroke({ color: ink, width: 2.2 });
+    return;
+  }
+
+  // Profile lips for fish
+  if (meta.species === 'fish') {
+    const mOpen = Math.max(0.08, face.mouthOpen);
+    mouthG
+      .ellipse(58, 12, 7 + mOpen * 4, 5 + mOpen * 7)
+      .fill(0x7a2323)
+      .stroke({ color: 0xffd2a6, width: 3 });
+    mouthG.ellipse(58, 12, 8.5 + mOpen * 4, 6.5 + mOpen * 7).stroke({ color: ink, width: 2 });
+    return;
+  }
+
+  // Profile expressive mouth nestled near front face edge (+X)
+  const my = meta.species === 'cow' ? 28 : 24;
+  const mx = meta.species === 'cow' ? 46 : meta.species === 'cat' ? 44 : 36;
+  if (face.mouthOpen > 0.24) {
+    const openH = 12 * face.mouthOpen;
+    mouthG
+      .moveTo(mx - 12, my - 2)
+      .quadraticCurveTo(mx + 2, my - 3, mx + 6, my + 2)
+      .quadraticCurveTo(mx + 4, my + openH + 5, mx - 12, my + openH * 0.45)
+      .closePath()
+      .fill(0x521d24)
+      .stroke({ color: ink, width: 2.5 });
+  } else {
+    const curveY = my + face.mouthCurve * 10;
+    mouthG
+      .moveTo(mx - 12, my)
+      .quadraticCurveTo(mx - 3, curveY, mx + 5, my - face.mouthCurve * 3)
+      .stroke({ color: ink, width: 3.1, cap: 'round' });
+  }
+}
+
+function drawBuiltinFaceInternal(
+  eyesG: Graphics,
+  browsG: Graphics,
+  mouthG: Graphics,
+  extrasG: Graphics,
+  expression: ExpressionId,
+  elapsedTime: number,
+  characterId: string,
+  rigId?: string,
+  isTalking = false,
+  blinkOpenOverride?: number
+): void {
+  const meta = getBuiltinMeta(characterId, rigId) ?? BUILTIN_CHARACTER_META[0];
+  const face = evaluateFaceExpression(
+    expression,
+    elapsedTime,
+    isTalking,
+    blinkOpenOverride
+  );
   const ink = 0x171a21;
 
   if (face.showBlush && meta.species !== 'cow') {
-    g.ellipse(-28, 12, 10, 5.5).fill({ color: 0xea7a7a, alpha: 0.42 });
-    g.ellipse(28, 12, 10, 5.5).fill({ color: 0xea7a7a, alpha: 0.42 });
+    extrasG.ellipse(-28, 12, 10, 5.5).fill({ color: 0xea7a7a, alpha: 0.42 });
+    extrasG.ellipse(28, 12, 10, 5.5).fill({ color: 0xea7a7a, alpha: 0.42 });
   }
 
-  // Eyes
+  // Eyes layer
   const eyePositions = [
     { x: -19, open: face.leftEyeOpen },
     { x: 19, open: face.rightEyeOpen },
@@ -1595,17 +2798,21 @@ export function drawBuiltinFaceOverlay(
   for (const eye of eyePositions) {
     const h = Math.max(2, (meta.species === 'fish' ? 13 : 11.5) * eye.open);
     if (eye.open <= 0.14) {
-      g.moveTo(eye.x - 10, eyeY + 2)
+      eyesG
+        .moveTo(eye.x - 10, eyeY + 2)
         .quadraticCurveTo(eye.x, eyeY + 8, eye.x + 10, eyeY + 2)
         .stroke({ color: ink, width: 3.2, cap: 'round' });
     } else {
-      g.ellipse(eye.x, eyeY, eyeW, h)
+      eyesG
+        .ellipse(eye.x, eyeY, eyeW, h)
         .fill(0xffffff)
         .stroke({ color: ink, width: 2.4 });
       const pr = (meta.species === 'fish' ? 6.2 : 5.4) * face.pupilScale;
-      g.circle(eye.x, eyeY + 0.5, Math.max(0.8, Math.min(pr, h - 0.8))).fill(ink);
+      eyesG
+        .circle(eye.x, eyeY + 0.5, Math.max(0.8, Math.min(pr, h - 0.8)))
+        .fill(ink);
       if (h > 5) {
-        g.circle(eye.x - 2, eyeY - 2.5, 2.2).fill(0xffffff);
+        eyesG.circle(eye.x - 2, eyeY - 2.5, 2.2).fill(0xffffff);
       }
     }
   }
@@ -1613,19 +2820,20 @@ export function drawBuiltinFaceOverlay(
   // Glasses for Raka, Guru & Nenek
   if (meta.style === 'raka' || meta.style === 'guru' || meta.style === 'nenek') {
     const gc = meta.style === 'guru' ? 0x4b3526 : meta.style === 'nenek' ? 0x9c6e2c : 0x1b2029;
-    g.circle(-19, -4, 15).stroke({ color: gc, width: 2.6 });
-    g.circle(19, -4, 15).stroke({ color: gc, width: 2.6 });
-    g.moveTo(-4, -4).lineTo(4, -4).stroke({ color: gc, width: 2.6 });
+    extrasG.circle(-19, -4, 15).stroke({ color: gc, width: 2.6 });
+    extrasG.circle(19, -4, 15).stroke({ color: gc, width: 2.6 });
+    extrasG.moveTo(-4, -4).lineTo(4, -4).stroke({ color: gc, width: 2.6 });
   }
 
-  // Eyebrows
+  // Eyebrows layer
   const drawBrow = (cx: number, tilt: number) => {
     const y = (meta.species === 'cow' ? -30 : -22) + face.browOffsetY;
     const dx = Math.cos(tilt) * 11;
     const dy = Math.sin(tilt) * 11;
     const browColor =
       meta.species === 'human' ? meta.hair : meta.species === 'cow' ? 0x2d2926 : meta.species === 'cat' ? 0x8a450e : 0x5c3614;
-    g.moveTo(cx - dx, y - dy)
+    browsG
+      .moveTo(cx - dx, y - dy)
       .lineTo(cx + dx, y + dy)
       .stroke({ color: browColor, width: meta.style === 'darma' ? 5 : 4.2, cap: 'round' });
   };
@@ -1634,7 +2842,8 @@ export function drawBuiltinFaceOverlay(
 
   // Pak Darma's warm white mustache
   if (meta.style === 'darma') {
-    g.moveTo(-18, 13)
+    extrasG
+      .moveTo(-18, 13)
       .quadraticCurveTo(-8, 6, 0, 12)
       .quadraticCurveTo(8, 6, 18, 13)
       .quadraticCurveTo(8, 18, 0, 15)
@@ -1644,23 +2853,22 @@ export function drawBuiltinFaceOverlay(
       .stroke({ color: ink, width: 1.8 });
   }
 
-  // Mouth / Beak / Snout expression
+  // Mouth / Beak / Snout layer
   if (meta.species === 'bird') {
-    // Expressive animated orange beak
     const open = Math.max(0.04, face.mouthOpen);
     const beakY = 12;
     const upperDrop = open * 6;
     const lowerDrop = open * 13;
-    // Upper beak
-    g.moveTo(-15, beakY - 2)
+    mouthG
+      .moveTo(-15, beakY - 2)
       .lineTo(0, beakY - 12 - upperDrop * 0.25)
       .lineTo(15, beakY - 2)
       .lineTo(0, beakY + 6 - upperDrop * 0.2)
       .closePath()
       .fill(0xf59e2d)
       .stroke({ color: ink, width: 2.4 });
-    // Lower beak
-    g.moveTo(-11, beakY + 2)
+    mouthG
+      .moveTo(-11, beakY + 2)
       .lineTo(0, beakY + 12 + lowerDrop)
       .lineTo(11, beakY + 2)
       .closePath()
@@ -1670,13 +2878,12 @@ export function drawBuiltinFaceOverlay(
   }
 
   if (meta.species === 'fish') {
-    // Cute plump kissing/bubbly fish lips
     const open = Math.max(0.1, face.mouthOpen);
     const my = 18;
     const rx = 10 + open * 3;
     const ry = 5 + open * 8;
-    g.ellipse(0, my, rx, ry).fill(0x7a2323).stroke({ color: 0xffd2a6, width: 3.4 });
-    g.ellipse(0, my, rx + 1.5, ry + 1.5).stroke({ color: ink, width: 2 });
+    mouthG.ellipse(0, my, rx, ry).fill(0x7a2323).stroke({ color: 0xffd2a6, width: 3.4 });
+    mouthG.ellipse(0, my, rx + 1.5, ry + 1.5).stroke({ color: ink, width: 2 });
     return;
   }
 
@@ -1684,24 +2891,27 @@ export function drawBuiltinFaceOverlay(
   const my = meta.species === 'cow' ? 30 : 22;
   const mw = (meta.species === 'cow' ? 14 : 17) * face.mouthWidth;
   if (face.mouthOpen > 0.25 && Math.abs(face.mouthCurve) < 0.25) {
-    g.ellipse(0, my + 2, 10 * face.mouthWidth + 2, 10 * face.mouthOpen + 2)
+    mouthG
+      .ellipse(0, my + 2, 10 * face.mouthWidth + 2, 10 * face.mouthOpen + 2)
       .fill(0x4b1d24)
       .stroke({ color: ink, width: 2.6 });
   } else if (face.mouthOpen > 0.22) {
     const dir = face.mouthCurve >= 0 ? 1 : -1;
     const openH = 14 * face.mouthOpen;
-    g.moveTo(-mw, my - dir * 2)
+    mouthG
+      .moveTo(-mw, my - dir * 2)
       .quadraticCurveTo(0, my - dir * 6 + openH * 1.45, mw, my - dir * 2)
       .quadraticCurveTo(0, my - dir * 2 - 2 + (dir < 0 ? 6 : 0), -mw, my - dir * 2)
       .closePath()
       .fill(0x521d24)
       .stroke({ color: ink, width: 2.6 });
     if (dir > 0 && openH > 5) {
-      g.ellipse(0, my + openH * 0.56, mw * 0.45, Math.max(3, openH * 0.28)).fill(0xe4747e);
+      mouthG.ellipse(0, my + openH * 0.56, mw * 0.45, Math.max(3, openH * 0.28)).fill(0xe4747e);
     }
   } else {
     const curveY = my + face.mouthCurve * 15;
-    g.moveTo(-mw, my)
+    mouthG
+      .moveTo(-mw, my)
       .quadraticCurveTo(0, curveY, mw, my)
       .stroke({ color: ink, width: 3.2, cap: 'round' });
   }

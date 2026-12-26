@@ -15,6 +15,7 @@ import {
   CameraViewId,
   CharacterAsset,
   ControlMode,
+  EasingType,
   ExpressionId,
   MovementId,
   PoseMap,
@@ -27,21 +28,32 @@ import {
 } from '../types/puppet';
 import {
   BONE_IDS,
+  applyLivingMicroSway,
+  applyOrganicCounterBalance,
   clampBoneAngle,
   createZeroPose,
-  dampPose,
   dampValue,
   degToRad,
+  stepPoseSpring,
+  stepSpringScalar,
 } from './skeleton';
 import {
+  BlinkState,
   combinePoses,
+  createBlinkState,
   evaluateMovement,
+  evaluateTalkMicroMotion,
+  updateBlinkState,
 } from './animations';
 import {
   buildBuiltinPartGraphics,
-  drawBuiltinFaceOverlay,
+  CharacterViewProfile,
+  drawBuiltinFaceLayers,
+  drawSeamlessBuiltinLimbs,
+  getBuiltinMeta,
+  SeamlessLimbLayers,
 } from './characterCatalog';
-import { evaluateTimeline } from './timeline';
+import { applyEasing, evaluateTimeline, getEasingForAction } from './timeline';
 import { solveTwoBoneArmIK } from './wayangIK';
 import {
   BACKGROUND_BASE_COLORS,
@@ -81,6 +93,7 @@ export interface StageStateInput {
   timeline: TimelineClip;
   activeSubtitle?: string;
   stageEmpty?: boolean;
+  autoCameraFocus?: boolean;
 }
 
 export interface StageCallbacks {
@@ -96,6 +109,89 @@ export interface StageCallbacks {
   onTimeTick: (nextTime: number, wrapped: boolean) => void;
 }
 
+interface BodyFollowSample {
+  t: number;
+  bodyRot: number;
+  rootX: number;
+  rootY: number;
+  rootTilt: number;
+}
+
+interface ScalarAnimState {
+  from: number;
+  to: number;
+  startTime: number;
+  duration: number;
+  easing: EasingType;
+}
+
+const ARM_FOLLOW_THROUGH_DELAY_SEC = 0.1;
+
+function sampleBodyFollowHistory(
+  history: BodyFollowSample[],
+  targetTime: number
+): BodyFollowSample | null {
+  if (history.length === 0) return null;
+  if (targetTime <= history[0].t) return history[0];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].t <= targetTime) {
+      const a = history[i];
+      const b = history[i + 1];
+      if (!b) return a;
+      const span = Math.max(0.0001, b.t - a.t);
+      const u = Math.max(0, Math.min(1, (targetTime - a.t) / span));
+      return {
+        t: targetTime,
+        bodyRot: a.bodyRot + (b.bodyRot - a.bodyRot) * u,
+        rootX: a.rootX + (b.rootX - a.rootX) * u,
+        rootY: a.rootY + (b.rootY - a.rootY) * u,
+        rootTilt: a.rootTilt + (b.rootTilt - a.rootTilt) * u,
+      };
+    }
+  }
+  return history[0];
+}
+
+function applyArmFollowThrough(
+  pose: PoseMap,
+  history: BodyFollowSample[],
+  elapsedTime: number,
+  curBodyRot: number,
+  curRootX: number,
+  curRootY: number,
+  curRootTilt: number,
+  skip = false
+): void {
+  history.push({
+    t: elapsedTime,
+    bodyRot: curBodyRot,
+    rootX: curRootX,
+    rootY: curRootY,
+    rootTilt: curRootTilt,
+  });
+  while (history.length > 2 && elapsedTime - history[0].t > 0.45) {
+    history.shift();
+  }
+  if (skip) return;
+  const lagged = sampleBodyFollowHistory(
+    history,
+    elapsedTime - ARM_FOLLOW_THROUGH_DELAY_SEC
+  );
+  if (!lagged) return;
+  const lagBody = Math.max(-16, Math.min(16, lagged.bodyRot - curBodyRot));
+  const lagTilt = Math.max(-12, Math.min(12, lagged.rootTilt - curRootTilt));
+  const lagX = Math.max(-14, Math.min(14, (lagged.rootX - curRootX) * 0.22));
+  const lagY = Math.max(-10, Math.min(10, (lagged.rootY - curRootY) * 0.18));
+  const swayOffset = lagBody * 0.45 + lagTilt * 0.4 + lagX * 0.55;
+  // Left & right arms trail 0.1s behind torso acceleration
+  pose.leftUpperArm += swayOffset + lagY * 0.35;
+  pose.rightUpperArm += swayOffset - lagY * 0.35;
+  pose.leftForearm += swayOffset * 0.65 + lagY * 0.25;
+  pose.rightForearm += swayOffset * 0.65 - lagY * 0.25;
+  pose.leftHand += swayOffset * 0.4;
+  pose.rightHand += swayOffset * 0.4;
+}
+
 interface ExtraActorVisual {
   instanceId: string;
   charKey: string;
@@ -105,18 +201,38 @@ interface ExtraActorVisual {
   drawLayer: Container;
   shadow: Graphics;
   partContainers: Map<BoneId, Container>;
+  partFrontGraphics: Map<BoneId, Graphics>;
+  partSideGraphics: Map<BoneId, Graphics>;
+  activeView: CharacterViewProfile;
+  sideHoldTimer: number;
+  turnAnim: { startTime: number; targetView: CharacterViewProfile; swapped: boolean } | null;
   faceOverlayContainer: Container;
-  faceOverlayGraphics: Graphics;
+  faceExtrasGraphics: Graphics;
+  faceEyesGraphics: Graphics;
+  faceBrowsGraphics: Graphics;
+  faceMouthGraphics: Graphics;
+  seamlessLimbs: SeamlessLimbLayers;
   speechLayer: Container;
   speechBg: Graphics;
   speechText: Text;
   textures: Texture[];
   smoothedPose: PoseMap;
+  poseVelocity: PoseMap;
   smoothedFacing: number;
+  facingAnim: ScalarAnimState | null;
+  lastTargetFacing: number;
+  blinkState: BlinkState;
+  bodyHistory: BodyFollowSample[];
   motionPhase: number;
+  phaseOffset: number;
   worldBones: Record<BoneId, WorldBoneTransform> | null;
   lastObservedX: number;
   lastObservedY: number;
+  prevRootX: number;
+  prevRootY: number;
+  dynSquashY: number;
+  dynSquashVel: number;
+  dynLeanDeg: number;
   autoWalkPhase: number;
   autoWalkEnergy: number;
 }
@@ -150,9 +266,75 @@ function hashDataUrl(value?: string): string {
   return `${len}:${(hash >>> 0).toString(36)}`;
 }
 
+const SIDE_PROFILE_MOVEMENTS = new Set<MovementId>([
+  'walk',
+  'run',
+  'sneak',
+  'kick',
+  'punch',
+  'fall',
+]);
+
+const SIDE_PROFILE_BONE_OFFSETS: Partial<Record<BoneId, { x: number; y: number }>> = {
+  head: { x: 3, y: 0 },
+  leftUpperArm: { x: 39, y: 2 },
+  rightUpperArm: { x: -40, y: 2 },
+  leftThigh: { x: 16, y: 0 },
+  rightThigh: { x: -17, y: 0 },
+};
+
+function applyViewLayerDepth(
+  seamless: SeamlessLimbLayers,
+  partContainers: Map<BoneId, Container>,
+  frontGraphics: Map<BoneId, Graphics>,
+  sideGraphics: Map<BoneId, Graphics>,
+  bones: BoneDefinition[],
+  view: CharacterViewProfile,
+  characterId: string,
+  rigId?: string
+): void {
+  const isSide = view === 'side';
+  for (const [, fg] of frontGraphics) fg.visible = !isSide;
+  for (const [, sg] of sideGraphics) sg.visible = isSide;
+  const meta = getBuiltinMeta(characterId, rigId);
+  const isSkirt =
+    meta?.style === 'sari' ||
+    meta?.style === 'dewi' ||
+    meta?.style === 'perawat' ||
+    meta?.style === 'nenek' ||
+    meta?.style === 'hakim';
+
+  if (isSide) {
+    seamless.leftLeg.zIndex = 18;
+    seamless.backArm.zIndex = 22;
+    seamless.rightLeg.zIndex = isSkirt ? 29 : 41.2;
+    seamless.hipWeld.zIndex = 41.6;
+    seamless.frontArm.zIndex = 54;
+    seamless.shoulderWeld.zIndex = 55.5;
+    const rTh = partContainers.get('rightThigh');
+    const rSh = partContainers.get('rightShin');
+    const rFt = partContainers.get('rightFoot');
+    if (rTh) rTh.zIndex = isSkirt ? 30 : 41.8;
+    if (rSh) rSh.zIndex = isSkirt ? 31 : 42;
+    if (rFt) rFt.zIndex = isSkirt ? 32 : 42.2;
+  } else {
+    seamless.leftLeg.zIndex = 19;
+    seamless.backArm.zIndex = 24;
+    seamless.rightLeg.zIndex = 29;
+    seamless.hipWeld.zIndex = 41;
+    seamless.frontArm.zIndex = 54;
+    seamless.shoulderWeld.zIndex = 55.5;
+    for (const bone of bones) {
+      const c = partContainers.get(bone.id);
+      if (c) c.zIndex = bone.zIndex;
+    }
+  }
+}
+
 function solveForwardKinematics(
   bones: BoneDefinition[],
-  poseDeg: PoseMap
+  poseDeg: PoseMap,
+  boneOffsets?: Partial<Record<BoneId, { x: number; y: number }>>
 ): Record<BoneId, WorldBoneTransform> {
   const byId = new Map<BoneId, BoneDefinition>();
   for (const b of bones) byId.set(b.id, b);
@@ -174,8 +356,9 @@ function solveForwardKinematics(
     const localRot =
       (Number.isFinite(bone.restRotation) ? bone.restRotation : 0) +
       degToRad(angleDeg);
-    const rx = Number.isFinite(bone.restX) ? bone.restX : 0;
-    const ry = Number.isFinite(bone.restY) ? bone.restY : 0;
+    const off = boneOffsets?.[id];
+    const rx = (Number.isFinite(bone.restX) ? bone.restX : 0) + (off?.x ?? 0);
+    const ry = (Number.isFinite(bone.restY) ? bone.restY : 0) + (off?.y ?? 0);
 
     if (!bone.parentId || !byId.has(bone.parentId) || visiting.has(bone.parentId)) {
       visiting.delete(id);
@@ -270,18 +453,55 @@ export class PixiPuppetStage {
   // Character parts
   private currentCharacterKey = '';
   private partContainers = new Map<BoneId, Container>();
+  private mainFrontGraphics = new Map<BoneId, Graphics>();
+  private mainSideGraphics = new Map<BoneId, Graphics>();
+  private mainActiveView: CharacterViewProfile = 'front';
+  private mainSideHoldTimer = 0;
+  private mainTurnAnim: {
+    startTime: number;
+    targetView: CharacterViewProfile;
+    swapped: boolean;
+  } | null = null;
   private faceOverlayContainer = new Container();
-  private faceOverlayGraphics = new Graphics();
+  private faceExtrasGraphics = new Graphics();
+  private faceEyesGraphics = new Graphics();
+  private faceBrowsGraphics = new Graphics();
+  private faceMouthGraphics = new Graphics();
+  private mainSeamlessLimbs: SeamlessLimbLayers = {
+    backArm: new Graphics(),
+    frontArm: new Graphics(),
+    leftLeg: new Graphics(),
+    rightLeg: new Graphics(),
+    hipWeld: new Graphics(),
+    shoulderWeld: new Graphics(),
+  };
   private loadedTextures: Texture[] = [];
   private worldBones: Record<BoneId, WorldBoneTransform> | null = null;
 
-  // Smooth Camera state (Director Camera)
+  // Per-actor blink, follow-through history & eased transitions
+  private mainBlinkState: BlinkState = createBlinkState(0);
+  private mainBodyHistory: BodyFollowSample[] = [];
+  private mainFacingAnim: ScalarAnimState | null = null;
+  private mainLastTargetFacing = 1;
+  private mainPoseTransition: {
+    from: PoseMap;
+    startTime: number;
+    duration: number;
+    easing: EasingType;
+  } | null = null;
+
+  // Smooth Camera state (Director Camera + 2.5D auto focus)
   private userZoomOffset = 1;
   private userPanX = 0;
   private userPanY = 0;
   private camX = 0;
   private camY = 0;
   private camZoom = 1;
+  private camFocusKey = '';
+  private camFocusFromX = 0;
+  private camFocusFromY = 0;
+  private camFocusFromZoom = 1;
+  private camFocusStartTime = 0;
   private smoothedFacing = 1;
   private smoothedSideCompression = 1;
   private viewportW = 800;
@@ -349,12 +569,18 @@ export class PixiPuppetStage {
   private state: StageStateInput;
   private callbacks: StageCallbacks;
   private smoothedPose: PoseMap = createZeroPose();
+  private mainPoseVelocity: PoseMap = createZeroPose();
   private elapsedTime = 0;
   private motionPhase = 0;
   private autoWalkPhase = 0;
   private autoWalkEnergy = 0;
   private lastObservedCharX = 0;
   private lastObservedCharY = 24;
+  private prevRootWorldX = 0;
+  private prevRootWorldY = 24;
+  private dynSquashY = 1;
+  private dynSquashVel = 0;
+  private dynLeanDeg = 0;
   private verticalLiftEnergy = 0;
   private lastTickEmit = 0;
 
@@ -392,9 +618,12 @@ export class PixiPuppetStage {
     this.state = initialState;
     this.callbacks = callbacks;
     this.smoothedPose = { ...initialState.pose };
+    this.mainPoseVelocity = createZeroPose();
     this.smoothedFacing = initialState.facing;
     this.lastObservedCharX = initialState.transform.x;
     this.lastObservedCharY = initialState.transform.y;
+    this.prevRootWorldX = initialState.transform.x;
+    this.prevRootWorldY = initialState.transform.y;
     this.app = new Application();
   }
 
@@ -443,9 +672,12 @@ export class PixiPuppetStage {
     canvas.style.cursor = 'default';
     this.containerEl.appendChild(canvas);
 
-    // Layer order
+    // Layer order (separated face layers: extras, eyes, brows, mouth)
     this.puppetDrawLayer.sortableChildren = true;
-    this.faceOverlayContainer.addChild(this.faceOverlayGraphics);
+    this.faceOverlayContainer.addChild(this.faceExtrasGraphics);
+    this.faceOverlayContainer.addChild(this.faceEyesGraphics);
+    this.faceOverlayContainer.addChild(this.faceBrowsGraphics);
+    this.faceOverlayContainer.addChild(this.faceMouthGraphics);
 
     this.characterVisualFlip.addChild(this.puppetDrawLayer);
     this.characterRoot.addChild(this.wayangRodsGraphics);
@@ -577,12 +809,52 @@ export class PixiPuppetStage {
     this.state = next;
     if (next.activeActorId !== prevActorId) {
       this.smoothedPose = { ...next.pose };
+      this.mainPoseVelocity = createZeroPose();
       this.smoothedFacing = next.facing;
+      this.mainLastTargetFacing = next.facing;
+      this.mainFacingAnim = null;
+      this.mainPoseTransition = null;
+      this.mainBodyHistory = [];
       this.lastObservedCharX = next.transform.x;
       this.lastObservedCharY = next.transform.y;
+      this.prevRootWorldX = next.transform.x;
+      this.prevRootWorldY = next.transform.y;
+      this.dynSquashY = 1;
+      this.dynSquashVel = 0;
+      this.dynLeanDeg = 0;
       this.autoWalkEnergy = 0;
+      this.mainActiveView = 'front';
+      this.mainSideHoldTimer = 0;
+      this.mainTurnAnim = null;
       if (!next.isPlaying) {
         this.timelinePreviewActive = false;
+      }
+    } else if (this.dragMode === 'none') {
+      if (next.facing !== prevFacing) {
+        this.mainFacingAnim = {
+          from: this.smoothedFacing,
+          to: next.facing,
+          startTime: this.elapsedTime,
+          duration: 0.34,
+          easing: 'back.out',
+        };
+        this.mainLastTargetFacing = next.facing;
+      }
+      if (
+        next.movement !== prevMov ||
+        next.expression !== prevExpr ||
+        next.pose !== prevPose
+      ) {
+        this.mainPoseTransition = {
+          from: { ...this.smoothedPose },
+          startTime: this.elapsedTime,
+          duration: 0.44,
+          easing: getEasingForAction(
+            next.isTalking ? 'talk' : 'action',
+            next.movement,
+            next.expression
+          ),
+        };
       }
     }
     if (this.initialized && !this.destroyed) {
@@ -939,6 +1211,8 @@ export class PixiPuppetStage {
 
     this.puppetDrawLayer.removeChildren();
     this.partContainers.clear();
+    this.mainFrontGraphics.clear();
+    this.mainSideGraphics.clear();
     if (this.faceOverlayContainer.parent) {
       this.faceOverlayContainer.parent.removeChild(this.faceOverlayContainer);
     }
@@ -965,12 +1239,33 @@ export class PixiPuppetStage {
     }
 
     if (char.sourceType === 'starter-vector-rig') {
+      // Attach seamless dual-pass limb silhouette & weld layers behind/around bone details
+      this.mainSeamlessLimbs.leftLeg.zIndex = 19;
+      this.mainSeamlessLimbs.backArm.zIndex = 24;
+      this.mainSeamlessLimbs.rightLeg.zIndex = 29;
+      this.mainSeamlessLimbs.hipWeld.zIndex = 41;
+      this.mainSeamlessLimbs.frontArm.zIndex = 54;
+      this.mainSeamlessLimbs.shoulderWeld.zIndex = 55.5;
+      this.puppetDrawLayer.addChild(
+        this.mainSeamlessLimbs.leftLeg,
+        this.mainSeamlessLimbs.backArm,
+        this.mainSeamlessLimbs.rightLeg,
+        this.mainSeamlessLimbs.hipWeld,
+        this.mainSeamlessLimbs.frontArm,
+        this.mainSeamlessLimbs.shoulderWeld
+      );
+
       for (const bone of char.rig.bones) {
         const container = new Container();
         container.zIndex = bone.zIndex;
         container.visible = bone.visible;
-        const g = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id);
-        container.addChild(g);
+        const gFront = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id, 'front');
+        const gSide = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id, 'side');
+        gFront.visible = this.mainActiveView === 'front';
+        gSide.visible = this.mainActiveView === 'side';
+        container.addChild(gFront, gSide);
+        this.mainFrontGraphics.set(bone.id, gFront);
+        this.mainSideGraphics.set(bone.id, gSide);
 
         if (bone.id === 'head') {
           this.faceOverlayContainer.position.set(
@@ -984,6 +1279,16 @@ export class PixiPuppetStage {
         this.puppetDrawLayer.addChild(container);
         this.partContainers.set(bone.id, container);
       }
+      applyViewLayerDepth(
+        this.mainSeamlessLimbs,
+        this.partContainers,
+        this.mainFrontGraphics,
+        this.mainSideGraphics,
+        char.rig.bones,
+        this.mainActiveView,
+        char.id,
+        char.rig.id
+      );
     } else if (char.sourceType === 'flat-png' && char.sourceImageDataUrl) {
       const img = await this.loadImg(char.sourceImageDataUrl);
       if (this.destroyed || buildId !== this.charBuildVersion) return;
@@ -1095,8 +1400,14 @@ export class PixiPuppetStage {
 
         const shadow = new Graphics();
         const faceOverlayContainer = new Container();
-        const faceOverlayGraphics = new Graphics();
-        faceOverlayContainer.addChild(faceOverlayGraphics);
+        const faceExtrasGraphics = new Graphics();
+        const faceEyesGraphics = new Graphics();
+        const faceBrowsGraphics = new Graphics();
+        const faceMouthGraphics = new Graphics();
+        faceOverlayContainer.addChild(faceExtrasGraphics);
+        faceOverlayContainer.addChild(faceEyesGraphics);
+        faceOverlayContainer.addChild(faceBrowsGraphics);
+        faceOverlayContainer.addChild(faceMouthGraphics);
 
         const speechLayer = new Container();
         const speechBg = new Graphics();
@@ -1129,18 +1440,45 @@ export class PixiPuppetStage {
           drawLayer,
           shadow,
           partContainers: new Map(),
+          partFrontGraphics: new Map(),
+          partSideGraphics: new Map(),
+          activeView: 'front',
+          sideHoldTimer: 0,
+          turnAnim: null,
           faceOverlayContainer,
-          faceOverlayGraphics,
+          faceExtrasGraphics,
+          faceEyesGraphics,
+          faceBrowsGraphics,
+          faceMouthGraphics,
+          seamlessLimbs: {
+            backArm: new Graphics(),
+            frontArm: new Graphics(),
+            leftLeg: new Graphics(),
+            rightLeg: new Graphics(),
+            hipWeld: new Graphics(),
+            shoulderWeld: new Graphics(),
+          },
           speechLayer,
           speechBg,
           speechText,
           textures: [],
           smoothedPose: { ...actor.pose },
+          poseVelocity: createZeroPose(),
           smoothedFacing: actor.facing,
+          facingAnim: null,
+          lastTargetFacing: actor.facing,
+          blinkState: createBlinkState(this.elapsedTime),
+          bodyHistory: [],
           motionPhase: Math.random() * 6,
+          phaseOffset: Math.random() * 10,
           worldBones: null,
           lastObservedX: actor.transform.x,
           lastObservedY: actor.transform.y,
+          prevRootX: actor.transform.x,
+          prevRootY: actor.transform.y,
+          dynSquashY: 1,
+          dynSquashVel: 0,
+          dynLeanDeg: 0,
           autoWalkPhase: 0,
           autoWalkEnergy: 0,
         };
@@ -1160,14 +1498,36 @@ export class PixiPuppetStage {
         entry.textures = [];
         entry.drawLayer.removeChildren();
         entry.partContainers.clear();
+        entry.partFrontGraphics.clear();
+        entry.partSideGraphics.clear();
 
         if (char.sourceType === 'starter-vector-rig') {
+          entry.seamlessLimbs.leftLeg.zIndex = 19;
+          entry.seamlessLimbs.backArm.zIndex = 24;
+          entry.seamlessLimbs.rightLeg.zIndex = 29;
+          entry.seamlessLimbs.hipWeld.zIndex = 41;
+          entry.seamlessLimbs.frontArm.zIndex = 54;
+          entry.seamlessLimbs.shoulderWeld.zIndex = 55.5;
+          entry.drawLayer.addChild(
+            entry.seamlessLimbs.leftLeg,
+            entry.seamlessLimbs.backArm,
+            entry.seamlessLimbs.rightLeg,
+            entry.seamlessLimbs.hipWeld,
+            entry.seamlessLimbs.frontArm,
+            entry.seamlessLimbs.shoulderWeld
+          );
+
           for (const bone of char.rig.bones) {
             const container = new Container();
             container.zIndex = bone.zIndex;
             container.visible = bone.visible;
-            const g = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id);
-            container.addChild(g);
+            const gFront = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id, 'front');
+            const gSide = buildBuiltinPartGraphics(char.id, bone.id, char.rig.id, 'side');
+            gFront.visible = entry.activeView === 'front';
+            gSide.visible = entry.activeView === 'side';
+            container.addChild(gFront, gSide);
+            entry.partFrontGraphics.set(bone.id, gFront);
+            entry.partSideGraphics.set(bone.id, gSide);
             if (bone.id === 'head') {
               entry.faceOverlayContainer.position.set(
                 char.rig.faceOverlay.offsetX,
@@ -1179,6 +1539,16 @@ export class PixiPuppetStage {
             entry.drawLayer.addChild(container);
             entry.partContainers.set(bone.id, container);
           }
+          applyViewLayerDepth(
+            entry.seamlessLimbs,
+            entry.partContainers,
+            entry.partFrontGraphics,
+            entry.partSideGraphics,
+            char.rig.bones,
+            entry.activeView,
+            char.id,
+            char.rig.id
+          );
         } else if (char.sourceType === 'flat-png' && char.sourceImageDataUrl) {
           const img = await this.loadImg(char.sourceImageDataUrl).catch(() => null);
           if (this.destroyed || entry.buildVersion !== version || !img) continue;
@@ -1990,10 +2360,41 @@ export class PixiPuppetStage {
       if (sampled.facing) targetFacing = sampled.facing;
     }
 
-    // Smooth facing flip & subtle side-profile perspective
-    this.smoothedFacing = dampValue(this.smoothedFacing, targetFacing, 12, dt);
+    // Smooth facing flip with back.out easing curve + subtle side-profile perspective
+    if (targetFacing !== this.mainLastTargetFacing) {
+      this.mainFacingAnim = {
+        from: this.smoothedFacing,
+        to: targetFacing,
+        startTime: this.elapsedTime,
+        duration: 0.34,
+        easing: 'back.out',
+      };
+      this.mainLastTargetFacing = targetFacing;
+    }
+    if (this.mainFacingAnim) {
+      const rawT =
+        (this.elapsedTime - this.mainFacingAnim.startTime) /
+        Math.max(0.05, this.mainFacingAnim.duration);
+      if (rawT >= 1) {
+        this.smoothedFacing = this.mainFacingAnim.to;
+        this.mainFacingAnim = null;
+      } else {
+        const eased = applyEasing(rawT, this.mainFacingAnim.easing);
+        this.smoothedFacing =
+          this.mainFacingAnim.from +
+          (this.mainFacingAnim.to - this.mainFacingAnim.from) * eased;
+      }
+    } else {
+      this.smoothedFacing = dampValue(this.smoothedFacing, targetFacing, 12, dt);
+    }
+
+    const isStarterMain = this.state.character.sourceType === 'starter-vector-rig';
     const targetSideComp =
-      activeCamera === 'side' && !this.state.character.sideImageDataUrl ? 0.82 : 1;
+      !isStarterMain &&
+      activeCamera === 'side' &&
+      !this.state.character.sideImageDataUrl
+        ? 0.82
+        : 1;
     this.smoothedSideCompression = dampValue(
       this.smoothedSideCompression,
       targetSideComp,
@@ -2041,6 +2442,16 @@ export class PixiPuppetStage {
     }
     const combinedTarget = combinePoses(targetPose, motion.poseOffset);
 
+    // Talk micro-animations (soft vertical bounce + alternating 3–5° head tilt)
+    const isMainSpeaking =
+      Boolean(this.state.isTalking) || activeExpression === 'talking';
+    const talkMicro = isMainSpeaking
+      ? evaluateTalkMicroMotion(this.elapsedTime)
+      : null;
+    if (talkMicro) {
+      combinedTarget.head += talkMicro.headTiltDeg;
+    }
+
     // Wayang automatic walking legs when moving via mouse, buttons, or keyboard!
     if (this.autoWalkEnergy > 0.04) {
       const sw = Math.sin(this.autoWalkPhase) * this.autoWalkEnergy;
@@ -2058,41 +2469,225 @@ export class PixiPuppetStage {
       combinedTarget.rightShin += lift * 28;
     }
 
-    // Subtle side-view head turn hint
-    if (activeCamera === 'side' && !this.state.character.sideImageDataUrl) {
+    // Subtle side-view head turn hint (only for non-starter rigs without true side artwork)
+    if (
+      activeCamera === 'side' &&
+      !this.state.character.sideImageDataUrl &&
+      !isStarterMain
+    ) {
       combinedTarget.body += 4;
       combinedTarget.head += 6;
     }
 
-    const lambda =
+    const isDraggingBone =
       this.dragMode === 'rotate-bone' ||
       this.dragMode === 'wayang-hand' ||
-      this.dragMode === 'wayang-head'
-        ? 26
-        : 13;
-    this.smoothedPose = dampPose(this.smoothedPose, combinedTarget, lambda, dt);
+      this.dragMode === 'wayang-head';
+
+    // Organic secondary counter-balance & living micro-sway (skipped when paused with 'stop')
+    if (activeMovement !== 'stop') {
+      applyOrganicCounterBalance(combinedTarget, targetPose, isDraggingBone ? 0.65 : 1);
+      applyLivingMicroSway(
+        combinedTarget,
+        this.elapsedTime,
+        0,
+        isDraggingBone ? 0.16 : activeMovement === 'idle' ? 1 : 0.45
+      );
+    }
+
+    if (isDraggingBone) {
+      this.mainPoseTransition = null;
+      // Snappy spring-damper while dragging so cursor feels direct yet trailing joints stay silky
+      this.smoothedPose = stepPoseSpring(
+        this.smoothedPose,
+        this.mainPoseVelocity,
+        combinedTarget,
+        dt,
+        2.35,
+        1.38
+      );
+    } else if (this.mainPoseTransition) {
+      const rawT =
+        (this.elapsedTime - this.mainPoseTransition.startTime) /
+        Math.max(0.08, this.mainPoseTransition.duration);
+      if (rawT >= 1) {
+        this.mainPoseTransition = null;
+        this.smoothedPose = stepPoseSpring(
+          this.smoothedPose,
+          this.mainPoseVelocity,
+          combinedTarget,
+          dt,
+          1,
+          1
+        );
+      } else {
+        const eased = applyEasing(rawT, this.mainPoseTransition.easing);
+        const nextPose = createZeroPose();
+        const invDt = dt > 0.0001 ? 1 / Math.max(dt, 1 / 120) : 0;
+        for (const id of BONE_IDS) {
+          const fromVal = this.mainPoseTransition.from[id] ?? 0;
+          const toVal = combinedTarget[id] ?? 0;
+          const val = fromVal + (toVal - fromVal) * eased;
+          nextPose[id] = val;
+          // Track velocity so ending the transition hands off seamlessly into spring physics
+          const impliedVel = (val - this.smoothedPose[id]) * invDt;
+          this.mainPoseVelocity[id] = Math.max(-520, Math.min(520, impliedVel * 0.45));
+        }
+        this.smoothedPose = nextPose;
+      }
+    } else {
+      this.smoothedPose = stepPoseSpring(
+        this.smoothedPose,
+        this.mainPoseVelocity,
+        combinedTarget,
+        dt,
+        1,
+        1
+      );
+    }
 
     const charPosX = baseTransform.x + motion.rootOffsetX;
-    const charPosY = baseTransform.y + motion.rootOffsetY;
-    this.characterRoot.position.set(charPosX, charPosY);
-    this.characterRoot.rotation = degToRad(baseTransform.rotation + motion.rootTiltDeg);
-    this.characterRoot.scale.set(
-      baseTransform.scale * motion.squashX,
-      baseTransform.scale * motion.squashY
+    const charPosY =
+      baseTransform.y + motion.rootOffsetY + (talkMicro ? talkMicro.bounceY : 0);
+
+    // Velocity-driven volume-preserving squash & stretch + gentle inertial lean
+    let rootVx = 0;
+    let rootVy = 0;
+    if (dt > 0.0001) {
+      const rawVx = (charPosX - this.prevRootWorldX) / dt;
+      const rawVy = (charPosY - this.prevRootWorldY) / dt;
+      if (Math.abs(rawVx) < 2200) rootVx = rawVx;
+      if (Math.abs(rawVy) < 2200) rootVy = rawVy;
+    }
+    this.prevRootWorldX = charPosX;
+    this.prevRootWorldY = charPosY;
+
+    const targetDynSquashY = Math.max(
+      0.955,
+      Math.min(1.05, 1 + Math.abs(rootVy) * 0.000095 - Math.abs(rootVx) * 0.000042)
     );
+    const sqStep = stepSpringScalar(
+      this.dynSquashY,
+      this.dynSquashVel,
+      targetDynSquashY,
+      180,
+      15,
+      dt,
+      6
+    );
+    this.dynSquashY = Math.max(0.94, Math.min(1.06, sqStep.value));
+    this.dynSquashVel = sqStep.velocity;
+    const dynSquashX = 1 / this.dynSquashY;
+
+    const targetLean = Math.max(-4.5, Math.min(4.5, rootVx * 0.006));
+    this.dynLeanDeg = dampValue(this.dynLeanDeg, targetLean, 9, dt);
+
+    const charRootTilt = baseTransform.rotation + motion.rootTiltDeg + this.dynLeanDeg;
+    this.characterRoot.position.set(charPosX, charPosY);
+    this.characterRoot.rotation = degToRad(charRootTilt);
+    this.characterRoot.scale.set(
+      baseTransform.scale * motion.squashX * dynSquashX,
+      baseTransform.scale * motion.squashY * this.dynSquashY
+    );
+
+    // Automatic true 2D side-profile turnaround during side camera, directional actions, or horizontal walk
+    let mainTurnScaleX = 1;
+    if (isStarterMain) {
+      const wantsSideNow =
+        (activeCamera === 'side' && !this.state.character.sideImageDataUrl) ||
+        SIDE_PROFILE_MOVEMENTS.has(activeMovement) ||
+        this.autoWalkEnergy > 0.16;
+      if (wantsSideNow) {
+        this.mainSideHoldTimer =
+          activeCamera === 'side' || SIDE_PROFILE_MOVEMENTS.has(activeMovement) ? 0.25 : 0.48;
+      } else {
+        this.mainSideHoldTimer = Math.max(0, this.mainSideHoldTimer - dt);
+      }
+      const desiredView: CharacterViewProfile =
+        wantsSideNow || this.mainSideHoldTimer > 0 ? 'side' : 'front';
+
+      if (desiredView !== this.mainActiveView && !this.mainTurnAnim) {
+        this.mainTurnAnim = {
+          startTime: this.elapsedTime,
+          targetView: desiredView,
+          swapped: false,
+        };
+      }
+      if (this.mainTurnAnim) {
+        const u = Math.min(1, (this.elapsedTime - this.mainTurnAnim.startTime) / 0.16);
+        if (u >= 0.5 && !this.mainTurnAnim.swapped) {
+          this.mainActiveView = this.mainTurnAnim.targetView;
+          this.mainTurnAnim.swapped = true;
+          applyViewLayerDepth(
+            this.mainSeamlessLimbs,
+            this.partContainers,
+            this.mainFrontGraphics,
+            this.mainSideGraphics,
+            this.state.character.rig.bones,
+            this.mainActiveView,
+            this.state.character.id,
+            this.state.character.rig.id
+          );
+        }
+        // Snappy cartoon turnaround pulse: 1 -> 0.34 -> 1
+        mainTurnScaleX = 0.34 + 0.66 * Math.abs(u * 2 - 1);
+        if (u >= 1) {
+          this.mainTurnAnim = null;
+          mainTurnScaleX = 1;
+        }
+      }
+    } else if (this.mainActiveView !== 'front') {
+      this.mainActiveView = 'front';
+      this.mainTurnAnim = null;
+    }
 
     // Smooth horizontal facing flip + optional side squeeze ONLY on visual layer
     this.characterVisualFlip.scale.set(
-      this.smoothedFacing * this.smoothedSideCompression,
+      this.smoothedFacing * this.smoothedSideCompression * mainTurnScaleX,
       1
     );
 
-    // Solve FK
+    // Apply 0.1s arm follow-through lagging behind torso movement
+    const poseForFk: PoseMap = { ...this.smoothedPose };
+    if (isStarterMain && this.mainActiveView === 'side') {
+      // In true side profile, both elbows naturally bend forward (< 0) during walks/runs/sneaks
+      if (
+        !isDraggingBone &&
+        (activeMovement === 'walk' ||
+          activeMovement === 'run' ||
+          activeMovement === 'sneak' ||
+          this.autoWalkEnergy > 0.08)
+      ) {
+        poseForFk.rightForearm = -Math.abs(poseForFk.rightForearm);
+        poseForFk.leftForearm = -Math.abs(poseForFk.leftForearm);
+      }
+      if (activeMovement === 'run') poseForFk.body += 9;
+      else if (activeMovement === 'sneak') poseForFk.body += 10;
+      else if (activeMovement === 'walk') poseForFk.body += 4;
+    }
+    applyArmFollowThrough(
+      poseForFk,
+      this.mainBodyHistory,
+      this.elapsedTime,
+      this.smoothedPose.body,
+      charPosX,
+      charPosY,
+      charRootTilt,
+      isDraggingBone
+    );
+
+    // Solve FK (with side-profile shoulder/hip alignment when active)
     const bones = this.state.character.rig.bones;
-    const wbMap = solveForwardKinematics(bones, this.smoothedPose);
+    const wbMap = solveForwardKinematics(
+      bones,
+      poseForFk,
+      isStarterMain && this.mainActiveView === 'side'
+        ? SIDE_PROFILE_BONE_OFFSETS
+        : undefined
+    );
     this.worldBones = wbMap;
 
-    // Update Director Camera smoothly (Front / Side / Face Close-up)
+    // Update Director Camera smoothly (Front + 2.5D Auto Focus / Side / Face Close-up)
     const headWb = wbMap.head ?? DEFAULT_WORLD_BONE;
     const headWorldX = charPosX + headWb.x * baseTransform.scale * this.smoothedFacing;
     const headWorldY = charPosY + (headWb.y - 52) * baseTransform.scale;
@@ -2101,14 +2696,73 @@ export class PixiPuppetStage {
     let targetCamX = this.userPanX;
     let targetCamY = this.userPanY;
 
+    let activeFocusKey = `${activeCamera}:overview`;
     if (activeCamera === 'side') {
       targetCamZoom = 1.24 * this.userZoomOffset;
       targetCamX = -charPosX * targetCamZoom * 0.45 + this.userPanX;
       targetCamY = 22 + this.userPanY;
+      activeFocusKey = `side:${this.state.activeActorId ?? 'main'}`;
     } else if (activeCamera === 'face') {
       targetCamZoom = 2.28 * this.userZoomOffset;
       targetCamX = -headWorldX * targetCamZoom + this.userPanX;
       targetCamY = -(headWorldY + 12) * targetCamZoom + this.userPanY;
+      activeFocusKey = `face:${this.state.activeActorId ?? 'main'}`;
+    } else if (this.state.autoCameraFocus !== false && !this.state.stageEmpty) {
+      // 2.5D auto camera focus: smoothly zoom-in & pan toward whoever is speaking or acting
+      let focusX = charPosX;
+      let focusY = headWorldY + 55;
+      let focusZoom = 1;
+      let focusFound = false;
+
+      if (isMainSpeaking) {
+        focusX = headWorldX;
+        focusY = headWorldY + 62;
+        focusZoom = 1.26;
+        focusFound = true;
+        activeFocusKey = `talk:${this.state.activeActorId ?? 'main'}`;
+      } else {
+        const talkingExtra = (this.state.extraActors ?? []).find(
+          (a) => a.isTalking || a.expression === 'talking'
+        );
+        if (talkingExtra) {
+          focusX = talkingExtra.transform.x;
+          focusY = talkingExtra.transform.y - 55;
+          focusZoom = 1.24;
+          focusFound = true;
+          activeFocusKey = `talk:${talkingExtra.instanceId}`;
+        } else if (activeMovement !== 'idle' && activeMovement !== 'stop') {
+          focusX = charPosX;
+          focusY = charPosY - 40;
+          focusZoom = 1.15;
+          focusFound = true;
+          activeFocusKey = `act:${this.state.activeActorId ?? 'main'}:${activeMovement}`;
+        } else {
+          const actingExtra = (this.state.extraActors ?? []).find(
+            (a) => a.movement !== 'idle' && a.movement !== 'stop'
+          );
+          if (actingExtra) {
+            focusX = actingExtra.transform.x;
+            focusY = actingExtra.transform.y - 40;
+            focusZoom = 1.14;
+            focusFound = true;
+            activeFocusKey = `act:${actingExtra.instanceId}:${actingExtra.movement}`;
+          }
+        }
+      }
+
+      if (focusFound) {
+        targetCamZoom = focusZoom * this.userZoomOffset;
+        targetCamX = -focusX * targetCamZoom * 0.62 + this.userPanX;
+        targetCamY = Math.max(-55, Math.min(70, -focusY * 0.18 + 18)) + this.userPanY;
+      }
+    }
+
+    if (activeFocusKey !== this.camFocusKey) {
+      this.camFocusKey = activeFocusKey;
+      this.camFocusFromX = this.camX;
+      this.camFocusFromY = this.camY;
+      this.camFocusFromZoom = this.camZoom;
+      this.camFocusStartTime = this.elapsedTime;
     }
 
     // Jauhkan kamera secukupnya agar semua tokoh masuk bingkai (penting di 9:16)
@@ -2125,9 +2779,18 @@ export class PixiPuppetStage {
 
     // Freeze automatic camera follow while actively dragging the character so the cursor stays 1:1
     if (this.dragMode !== 'move-char') {
-      this.camZoom = dampValue(this.camZoom, targetCamZoom, 7.5, dt);
-      this.camX = dampValue(this.camX, targetCamX, 7.5, dt);
-      this.camY = dampValue(this.camY, targetCamY, 7.5, dt);
+      const focusT = (this.elapsedTime - this.camFocusStartTime) / 0.65;
+      if (focusT < 1) {
+        const eased = applyEasing(focusT, 'power2.out');
+        this.camZoom =
+          this.camFocusFromZoom + (targetCamZoom - this.camFocusFromZoom) * eased;
+        this.camX = this.camFocusFromX + (targetCamX - this.camFocusFromX) * eased;
+        this.camY = this.camFocusFromY + (targetCamY - this.camFocusFromY) * eased;
+      } else {
+        this.camZoom = dampValue(this.camZoom, targetCamZoom, 7.5, dt);
+        this.camX = dampValue(this.camX, targetCamX, 7.5, dt);
+        this.camY = dampValue(this.camY, targetCamY, 7.5, dt);
+      }
     }
 
     if (this.state.stageEmpty) {
@@ -2199,7 +2862,12 @@ export class PixiPuppetStage {
         .stroke({ color: 0xe5a035, width: 3, alpha: 0.9 });
     }
 
-    // Apply FK transforms to PixiJS bone containers
+    // Apply FK transforms to PixiJS bone containers (+ idle body breathing scaleY)
+    const mainBlinkOpen = updateBlinkState(this.mainBlinkState, this.elapsedTime);
+    const bodyBreathScaleY =
+      activeMovement === 'idle' ? 1 + Math.sin(this.motionPhase * 2.1) * 0.022 : 1;
+    const bodyBreathScaleX =
+      activeMovement === 'idle' ? 1 - Math.sin(this.motionPhase * 2.1) * 0.011 : 1;
     if (this.state.character.sourceType !== 'flat-png') {
       for (const bone of bones) {
         const container = this.partContainers.get(bone.id);
@@ -2207,18 +2875,39 @@ export class PixiPuppetStage {
         if (!container || !wb) continue;
         container.position.set(wb.x, wb.y);
         container.rotation = wb.rotation;
+        if (bone.id === 'body') {
+          container.scale.set(bodyBreathScaleX, bodyBreathScaleY);
+        }
+      }
+      if (this.state.character.sourceType === 'starter-vector-rig') {
+        drawSeamlessBuiltinLimbs(
+          this.mainSeamlessLimbs,
+          wbMap,
+          this.state.character.id,
+          this.state.character.rig.id,
+          this.mainActiveView
+        );
       }
       if (
         this.state.character.sourceType === 'starter-vector-rig' ||
         this.state.character.rig.faceOverlay.enabled
       ) {
-        drawBuiltinFaceOverlay(
-          this.faceOverlayGraphics,
+        drawBuiltinFaceLayers(
+          {
+            extras: this.faceExtrasGraphics,
+            eyes: this.faceEyesGraphics,
+            brows: this.faceBrowsGraphics,
+            mouth: this.faceMouthGraphics,
+          },
           activeExpression,
           this.elapsedTime,
           this.state.character.id,
           this.state.character.rig.id,
-          this.state.isTalking
+          this.state.isTalking,
+          mainBlinkOpen,
+          this.state.character.sourceType === 'starter-vector-rig'
+            ? this.mainActiveView
+            : 'front'
         );
       }
     }
@@ -2329,23 +3018,34 @@ export class PixiPuppetStage {
     }
     const scale = this.baseScale;
     const isPortrait = this.viewportH > this.viewportW;
-    const maxWrap = Math.max(280, this.designW - (isPortrait ? 56 : 140));
+    const isCue = /^(♪\s*)?\[.+\]$/.test(text);
+    const maxWrap = Math.max(280, this.designW - (isPortrait ? 64 : 160));
     this.subtitleText.style.wordWrapWidth = maxWrap;
-    this.subtitleText.style.fontSize = isPortrait ? 20 : 22;
-    this.subtitleText.style.lineHeight = isPortrait ? 26 : 28;
+    this.subtitleText.style.fontSize = isCue
+      ? isPortrait ? 17 : 18
+      : isPortrait ? 21 : 23;
+    this.subtitleText.style.lineHeight = isCue
+      ? isPortrait ? 23 : 24
+      : isPortrait ? 28 : 30;
+    this.subtitleText.style.fontWeight = isCue ? '600' : '700';
+    this.subtitleText.style.fill = isCue ? 0xf6c453 : 0xffffff;
     this.subtitleText.text = text;
 
-    const padX = 18;
-    const padY = 9;
+    const padX = isCue ? 16 : 20;
+    const padY = isCue ? 7 : 10;
     const tw = Math.max(40, this.subtitleText.width);
     const th = Math.max(24, this.subtitleText.height);
     this.subtitleBg.clear();
     this.subtitleBg
       .roundRect(-tw / 2 - padX, -th / 2 - padY, tw + padX * 2, th + padY * 2, 10)
-      .fill({ color: 0x0b0e14, alpha: 0.78 })
-      .stroke({ color: 0xffffff, width: 1, alpha: 0.14 });
+      .fill({ color: isCue ? 0x16140f : 0x0b0e14, alpha: isCue ? 0.8 : 0.82 })
+      .stroke({
+        color: isCue ? 0xe5a035 : 0xffffff,
+        width: isCue ? 1.5 : 1,
+        alpha: isCue ? 0.55 : 0.16,
+      });
 
-    const bottomMargin = (isPortrait ? 72 : 34) * scale;
+    const bottomMargin = (isPortrait ? 78 : 36) * scale;
     const boxHalfH = (th / 2 + padY) * scale;
     this.subtitleLayer.scale.set(scale);
     this.subtitleLayer.position.set(
@@ -2390,7 +3090,32 @@ export class PixiPuppetStage {
         if (sampled.facing) actorFacing = sampled.facing;
       }
 
-      entry.smoothedFacing = dampValue(entry.smoothedFacing, actorFacing, 12, dt);
+      if (actorFacing !== entry.lastTargetFacing) {
+        entry.facingAnim = {
+          from: entry.smoothedFacing,
+          to: actorFacing,
+          startTime: this.elapsedTime,
+          duration: 0.34,
+          easing: 'back.out',
+        };
+        entry.lastTargetFacing = actorFacing;
+      }
+      if (entry.facingAnim) {
+        const rawT =
+          (this.elapsedTime - entry.facingAnim.startTime) /
+          Math.max(0.05, entry.facingAnim.duration);
+        if (rawT >= 1) {
+          entry.smoothedFacing = entry.facingAnim.to;
+          entry.facingAnim = null;
+        } else {
+          const eased = applyEasing(rawT, entry.facingAnim.easing);
+          entry.smoothedFacing =
+            entry.facingAnim.from +
+            (entry.facingAnim.to - entry.facingAnim.from) * eased;
+        }
+      } else {
+        entry.smoothedFacing = dampValue(entry.smoothedFacing, actorFacing, 12, dt);
+      }
 
       const moveDx = actorTransform.x - entry.lastObservedX;
       entry.lastObservedX = actorTransform.x;
@@ -2405,22 +3130,133 @@ export class PixiPuppetStage {
       }
       const motion = evaluateMovement(actorMovement, entry.motionPhase);
       const targetPose = combinePoses(actorPose, motion.poseOffset);
+
+      const isExtraSpeaking =
+        Boolean(actor.isTalking) || actorExpression === 'talking';
+      const extraTalkMicro = isExtraSpeaking
+        ? evaluateTalkMicroMotion(this.elapsedTime + 0.35)
+        : null;
+      if (extraTalkMicro) {
+        targetPose.head += extraTalkMicro.headTiltDeg;
+      }
+
       if (entry.autoWalkEnergy > 0.04) {
         const sw = Math.sin(entry.autoWalkPhase) * entry.autoWalkEnergy;
         targetPose.leftThigh += sw * 28;
         targetPose.rightThigh -= sw * 28;
       }
-      entry.smoothedPose = dampPose(entry.smoothedPose, targetPose, 12, dt);
+
+      if (actorMovement !== 'stop') {
+        applyOrganicCounterBalance(targetPose, actorPose, 0.9);
+        applyLivingMicroSway(
+          targetPose,
+          this.elapsedTime,
+          entry.phaseOffset,
+          actorMovement === 'idle' ? 0.95 : 0.42
+        );
+      }
+
+      entry.smoothedPose = stepPoseSpring(
+        entry.smoothedPose,
+        entry.poseVelocity,
+        targetPose,
+        dt,
+        1,
+        1
+      );
 
       const ax = actorTransform.x + motion.rootOffsetX;
-      const ay = actorTransform.y + motion.rootOffsetY;
-      entry.root.position.set(ax, ay);
-      entry.root.rotation = degToRad(actorTransform.rotation + motion.rootTiltDeg);
-      entry.root.scale.set(
-        actorTransform.scale * motion.squashX,
-        actorTransform.scale * motion.squashY
+      const ay =
+        actorTransform.y +
+        motion.rootOffsetY +
+        (extraTalkMicro ? extraTalkMicro.bounceY : 0);
+
+      let evx = 0;
+      let evy = 0;
+      if (dt > 0.0001) {
+        const rawVx = (ax - entry.prevRootX) / dt;
+        const rawVy = (ay - entry.prevRootY) / dt;
+        if (Math.abs(rawVx) < 2200) evx = rawVx;
+        if (Math.abs(rawVy) < 2200) evy = rawVy;
+      }
+      entry.prevRootX = ax;
+      entry.prevRootY = ay;
+
+      const extraSqTarget = Math.max(
+        0.955,
+        Math.min(1.05, 1 + Math.abs(evy) * 0.00009 - Math.abs(evx) * 0.00004)
       );
-      entry.visualFlip.scale.set(entry.smoothedFacing, 1);
+      const extraSq = stepSpringScalar(
+        entry.dynSquashY,
+        entry.dynSquashVel,
+        extraSqTarget,
+        175,
+        15,
+        dt,
+        6
+      );
+      entry.dynSquashY = Math.max(0.94, Math.min(1.06, extraSq.value));
+      entry.dynSquashVel = extraSq.velocity;
+      const extraSqX = 1 / entry.dynSquashY;
+
+      entry.dynLeanDeg = dampValue(
+        entry.dynLeanDeg,
+        Math.max(-4.5, Math.min(4.5, evx * 0.0055)),
+        9,
+        dt
+      );
+
+      const extraTilt = actorTransform.rotation + motion.rootTiltDeg + entry.dynLeanDeg;
+      entry.root.position.set(ax, ay);
+      entry.root.rotation = degToRad(extraTilt);
+      entry.root.scale.set(
+        actorTransform.scale * motion.squashX * extraSqX,
+        actorTransform.scale * motion.squashY * entry.dynSquashY
+      );
+      // True 2D side-profile turnaround for extra starter actors as well
+      const isStarterExtra = char.sourceType === 'starter-vector-rig';
+      let extraTurnScaleX = 1;
+      if (isStarterExtra) {
+        const wantsSideExtra =
+          SIDE_PROFILE_MOVEMENTS.has(actorMovement) || entry.autoWalkEnergy > 0.16;
+        if (wantsSideExtra) {
+          entry.sideHoldTimer = SIDE_PROFILE_MOVEMENTS.has(actorMovement) ? 0.25 : 0.48;
+        } else {
+          entry.sideHoldTimer = Math.max(0, entry.sideHoldTimer - dt);
+        }
+        const desiredExtraView: CharacterViewProfile =
+          wantsSideExtra || entry.sideHoldTimer > 0 ? 'side' : 'front';
+        if (desiredExtraView !== entry.activeView && !entry.turnAnim) {
+          entry.turnAnim = {
+            startTime: this.elapsedTime,
+            targetView: desiredExtraView,
+            swapped: false,
+          };
+        }
+        if (entry.turnAnim) {
+          const u = Math.min(1, (this.elapsedTime - entry.turnAnim.startTime) / 0.16);
+          if (u >= 0.5 && !entry.turnAnim.swapped) {
+            entry.activeView = entry.turnAnim.targetView;
+            entry.turnAnim.swapped = true;
+            applyViewLayerDepth(
+              entry.seamlessLimbs,
+              entry.partContainers,
+              entry.partFrontGraphics,
+              entry.partSideGraphics,
+              char.rig.bones,
+              entry.activeView,
+              char.id,
+              char.rig.id
+            );
+          }
+          extraTurnScaleX = 0.34 + 0.66 * Math.abs(u * 2 - 1);
+          if (u >= 1) {
+            entry.turnAnim = null;
+            extraTurnScaleX = 1;
+          }
+        }
+      }
+      entry.visualFlip.scale.set(entry.smoothedFacing * extraTurnScaleX, 1);
 
       const sScale = Math.max(0.45, 1 - Math.abs(Math.min(0, ay - 24)) / 240);
       entry.shadow.clear();
@@ -2433,8 +3269,47 @@ export class PixiPuppetStage {
         sScale
       );
 
-      const wbMap = solveForwardKinematics(char.rig.bones, entry.smoothedPose);
+      // 0.1s arm follow-through + side-profile elbow normalization for extra actors
+      const extraPoseForFk: PoseMap = { ...entry.smoothedPose };
+      if (isStarterExtra && entry.activeView === 'side') {
+        if (
+          actorMovement === 'walk' ||
+          actorMovement === 'run' ||
+          actorMovement === 'sneak' ||
+          entry.autoWalkEnergy > 0.08
+        ) {
+          extraPoseForFk.rightForearm = -Math.abs(extraPoseForFk.rightForearm);
+          extraPoseForFk.leftForearm = -Math.abs(extraPoseForFk.leftForearm);
+        }
+        if (actorMovement === 'run') extraPoseForFk.body += 9;
+        else if (actorMovement === 'sneak') extraPoseForFk.body += 10;
+        else if (actorMovement === 'walk') extraPoseForFk.body += 4;
+      }
+      applyArmFollowThrough(
+        extraPoseForFk,
+        entry.bodyHistory,
+        this.elapsedTime,
+        entry.smoothedPose.body,
+        ax,
+        ay,
+        extraTilt,
+        false
+      );
+
+      const wbMap = solveForwardKinematics(
+        char.rig.bones,
+        extraPoseForFk,
+        isStarterExtra && entry.activeView === 'side'
+          ? SIDE_PROFILE_BONE_OFFSETS
+          : undefined
+      );
       entry.worldBones = wbMap;
+
+      const extraBlinkOpen = updateBlinkState(entry.blinkState, this.elapsedTime);
+      const extraBreathY =
+        actorMovement === 'idle' ? 1 + Math.sin(entry.motionPhase * 2.1) * 0.022 : 1;
+      const extraBreathX =
+        actorMovement === 'idle' ? 1 - Math.sin(entry.motionPhase * 2.1) * 0.011 : 1;
 
       if (char.sourceType !== 'flat-png') {
         for (const bone of char.rig.bones) {
@@ -2443,15 +3318,34 @@ export class PixiPuppetStage {
           if (!c || !wb) continue;
           c.position.set(wb.x, wb.y);
           c.rotation = wb.rotation;
+          if (bone.id === 'body') {
+            c.scale.set(extraBreathX, extraBreathY);
+          }
+        }
+        if (char.sourceType === 'starter-vector-rig') {
+          drawSeamlessBuiltinLimbs(
+            entry.seamlessLimbs,
+            wbMap,
+            char.id,
+            char.rig.id,
+            entry.activeView
+          );
         }
         if (char.sourceType === 'starter-vector-rig' || char.rig.faceOverlay.enabled) {
-          drawBuiltinFaceOverlay(
-            entry.faceOverlayGraphics,
+          drawBuiltinFaceLayers(
+            {
+              extras: entry.faceExtrasGraphics,
+              eyes: entry.faceEyesGraphics,
+              brows: entry.faceBrowsGraphics,
+              mouth: entry.faceMouthGraphics,
+            },
             actorExpression,
             this.elapsedTime,
             char.id,
             char.rig.id,
-            actor.isTalking
+            actor.isTalking,
+            extraBlinkOpen,
+            isStarterExtra ? entry.activeView : 'front'
           );
         }
       }

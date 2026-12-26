@@ -9,7 +9,7 @@ export const PROMPT_TONES: ReadonlyArray<{ id: PromptToneId; label: string; guid
   { id: 'lucu', label: 'Lucu / Komedi', guide: 'Lucu, santai, penuh kejutan kocak, dialog singkat & natural.' },
   { id: 'edukasi', label: 'Edukasi', guide: 'Informatif, ramah, mudah dipahami, ada pesan positif di akhir.' },
   { id: 'drama', label: 'Drama Ringan', guide: 'Emosional ringan, ekspresif, konflik sederhana yang selesai hangat.' },
-  { id: 'petualangan', label: 'Petualangan', guide: 'Seru, dinamis, sering berpindah latar dan memakai properti.' },
+  { id: 'petualangan', label: 'Petualangan', guide: 'Seru, ada misi/tujuan jelas, rintangan bertahap, dan penutup memuaskan.' },
   { id: 'bebas', label: 'Bebas', guide: 'Sesuaikan gaya dengan ide cerita yang diminta.' },
 ];
 
@@ -20,6 +20,7 @@ export interface MasterPromptOptions {
   tone?: PromptToneId;
   targetLines?: number;
   openingBackground?: Exclude<BackgroundPresetId, 'custom'> | 'auto';
+  maxScenes?: 1 | 2 | 3;
 }
 
 const MOVEMENT_PROMPT_LIST = [
@@ -113,12 +114,15 @@ export function buildMasterScriptPrompt(options: MasterPromptOptions): string {
     tone = 'lucu',
     targetLines = 25,
     openingBackground = 'auto',
+    maxScenes = 1,
   } = options;
 
-  const allowedChars =
+  const hasExplicitSelection = Boolean(
     selectedCharacterIds && selectedCharacterIds.length > 0
-      ? characters.filter((c) => selectedCharacterIds.includes(c.id))
-      : characters;
+  );
+  const allowedChars = hasExplicitSelection
+    ? characters.filter((c) => selectedCharacterIds!.includes(c.id))
+    : characters;
 
   const safeChars = allowedChars.length > 0 ? allowedChars : characters;
   const toneMeta = PROMPT_TONES.find((t) => t.id === tone) ?? PROMPT_TONES[0];
@@ -147,7 +151,7 @@ export function buildMasterScriptPrompt(options: MasterPromptOptions): string {
     .join(', ');
 
   const sampleA = getShortCharacterName(safeChars[0]?.name ?? 'Budi');
-  const sampleB = getShortCharacterName(safeChars[1]?.name ?? safeChars[0]?.name ?? 'Sapi Moli');
+  const sampleB = getShortCharacterName(safeChars[1]?.name ?? safeChars[0]?.name ?? 'Sari');
 
   const topicBlock = topic.trim()
     ? topic.trim()
@@ -160,20 +164,72 @@ export function buildMasterScriptPrompt(options: MasterPromptOptions): string {
 
   const openingBgRule = openingBgKeyword
     ? `- **BARIS KE-1 WAJIB**: \`latar: ${openingBgKeyword}\` (harus muncul paling awal sebelum karakter masuk!).`
-    : '- **BARIS KE-1 WAJIB**: `latar: <lokasi awal>` sesuai kebutuhan cerita (contoh: `latar: hutan tropis` atau `latar: depan rumah`).';
+    : '- **BARIS KE-1 WAJIB**: `latar: <lokasi awal>` yang paling pas dengan cerita (contoh: `latar: warung` atau `latar: depan rumah`).';
 
-  const exampleOpeningBg = openingBgKeyword ?? 'hutan tropis';
-  const meetCandidate =
-    safeChars.find((c) => getShortCharacterName(c.name).toLowerCase().includes('petani')) ??
-    safeChars[1] ??
-    safeChars[0];
-  const sampleMeet = getShortCharacterName(meetCandidate?.name ?? 'Petani');
+  const exampleOpeningBg = openingBgKeyword ?? 'warung';
 
-  return `Kamu adalah penulis naskah khusus untuk aplikasi **Personal 2D/2.5D Puppet Studio**.
-Tugasmu: buat naskah siap tempel yang 100% sesuai aturan parser aplikasi agar setiap baris terbaca otomatis tanpa error.
+  const sceneLimitRule =
+    maxScenes === 1
+      ? '- **BATAS LOKASI (WAJIB): GUNAKAN 1 LATAR SAJA DARI AWAL SAMPAI AKHIR.** Dilarang mengganti `latar:` di tengah cerita. Bangun konflik, dialog, dan puncak cerita sampai tuntas di lokasi tersebut!'
+      : `- **BATAS LOKASI (WAJIB): MAKSIMAL ${maxScenes} LATAR SAJA.** Jangan berpindah-pindah lokasi! Pindah latar HANYA jika cerita benar-benar mengharuskan tokoh berangkat ke tempat lain, dan sebelum \`latar:\` baru WAJIB ada dialog alasan pindah tempat (misal: "Ayo kita cek ke warung!").`;
 
-# 1. ATURAN WAJIB (JANGAN DILANGGAR)
-- **Panggung selalu dimulai dalam kondisi KOSONG TOTAL** (0 karakter, 0 properti). Hanya karakter yang kamu sebut yang akan masuk ke panggung.
+  const castLimitRule = hasExplicitSelection
+    ? `- **FOKUS KARAKTER**: Gunakan hanya karakter yang tercantum (${safeChars.length} tokoh) secara konsisten dari awal sampai akhir.`
+    : '- **FOKUS KARAKTER**: Pilih **2–3 karakter utama saja** dari daftar di bawah yang paling cocok dengan ide cerita. Jangan memasukkan tokoh cameo acak hanya untuk meramaikan adegan!';
+
+  const exampleLines =
+    maxScenes >= 2
+      ? `latar: ${exampleOpeningBg}
+${sampleA} berjalan
+${sampleA} bingung: "Aduh, kok uang jajan tinggal dua ribu doang ya?"
+${sampleB} mendekati ${sampleA}
+${sampleB} senang: "Tenang, aku punya rencana jitu biar kita tetap kenyang."
+${sampleA} berpikir: "Rencana apa tuh? Jangan aneh-aneh lagi ya."
+${sampleB} menunjuk
+${sampleB} bangga: "Kita ke pasar, bantuin pedagang beres-beres dulu!"
+${sampleA} mengangguk: "Nah, itu baru ide masuk akal. Ayo berangkat!"
+latar: pasar
+${sampleA} berjalan
+${sampleB} mendekati ${sampleA}
+${sampleB} melambai: "Siap-siap ya, nanti bayarannya es teh manis!"
+${sampleA} terkejut: "Loh, kukira dapet makan siang lengkap?"
+${sampleB} tertawa: "Yang penting tenggorokan aman dulu, perut nyusul!"
+${sampleA} tepuk tangan: "Haha yaudah deh, gas!"`
+      : `latar: ${exampleOpeningBg}
+${sampleA} duduk di kursi
+${sampleA} bingung: "Kok dari tadi nggak ada yang dateng ya?"
+${sampleB} mendekati ${sampleA}
+${sampleB} senang: "Eh, kamu lagi nungguin aku kan?"
+${sampleA} terkejut: "Bukan, aku lagi nunggu pesanan mie ayam yang nggak nyampe-nyampe."
+${sampleB} angkat bahu: "Loh, tadi di depan ada yang nitip mie ayam buat aku."
+${sampleA} marah: "Hah?! Jangan bilang itu udah kamu habisin!"
+${sampleB} malu: "Cuma tinggal kuahnya sih... tapi sumpah rasanya enak banget."
+${sampleA} tangan di dagu: "Berarti kamu yang makan punyaku dong?!"
+${sampleB} tertawa: "Anggap aja aku bantu cicipin biar nggak basi!"
+${sampleA} menggeleng: "Alasan klasik! Besok kamu yang traktir dobel ya."
+${sampleB} bersorak: "Siap! Tapi besok aku tetap boleh nyicip?"
+${sampleA} tertawa: "Bayar sendiri baru boleh nyicip!"`;
+
+  const beatStart = Math.max(3, Math.round(targetLines * 0.2));
+  const beatMid = Math.max(beatStart + 4, Math.round(targetLines * 0.68));
+
+  return `Kamu adalah penulis naskah komedi & cerita pendek untuk aplikasi **Personal 2D/2.5D Puppet Studio**.
+Tugasmu: tulis **1 cerita yang UTUH, NYAMBUNG, SERU, dan ENAK DITONTON** dalam format yang 100% sesuai parser aplikasi.
+
+# 1. ATURAN KUALITAS CERITA (PALING PENTING!)
+${sceneLimitRule}
+${castLimitRule}
+- **WAJIB IKUTI STRUKTUR 4 BABAK** (jangan menulis adegan acak tanpa tujuan):
+  1. **Pembukaan (sekitar baris 1–${beatStart})**: Perkenalkan situasi awal & tujuan karakter secara jelas di 1 tempat.
+  2. **Masalah / Konflik**: Munculkan kejadian pemicu, salah paham, tantangan, atau kebohongan kecil yang harus diselesaikan.
+  3. **Eskalasi & Interaksi (sampai baris ~${beatMid})**: Bangun obrolan saling menyahut antar tokoh utama — setiap baris dialog HARUS menjawab/menanggapi baris sebelumnya!
+  4. **Puncak (*Punchline*) & Penutup**: Selesaikan masalah dengan kejutan lucu, pesan hangat, atau *ending* yang memuaskan.
+- **BAHASA NATURAL**: Gunakan bahasa Indonesia percakapan sehari-hari yang luwes, santai, dan hidup (bukan bahasa buku kaku).
+- **DISIPLIN PROPERTI**: Pakai **maksimal 1–2 properti** yang benar-benar penting bagi alur cerita. Jangan memunculkan properti/kendaraan hanya untuk hiasan atau pamer!
+- **JANGAN BERGANTI TOPIK**: Setiap adegan dari awal sampai akhir wajib berhubungan dengan konflik utama cerita.
+
+# 2. ATURAN TEKNIS PARSER (JANGAN DILANGGAR)
+- **Panggung selalu dimulai KOSONG TOTAL** (0 karakter, 0 properti). Hanya karakter yang kamu sebut yang akan masuk ke panggung.
 ${openingBgRule}
 - **Tulis HANYA isi naskah** di dalam satu blok teks polos. Tanpa judul, tanpa pembuka/penutup, tanpa nomor urut, tanpa bullet, tanpa **bold**, tanpa narasi dalam tanda kurung \`(...)\`.
 - **1 baris = 1 adegan.**
@@ -181,26 +237,25 @@ ${openingBgRule}
 - **Jangan gunakan kata sambung** \`lalu\`, \`kemudian\`, \`setelah itu\`, atau tanda titik koma \`;\` dalam satu baris aksi/dialog karena parser akan memotong baris tersebut.
 - Saat latar berganti (\`latar: ...\`), properti yang ditinggal/diparkir otomatis dibersihkan, sedangkan properti yang sedang dipegang/dinaiki karakter tetap terbawa.
 - Untuk memunculkan benda di panggung, **tulis kata \`munculkan\`** (JANGAN \`memunculkan\`).
-- Dialog WAJIB memakai format: \`NamaKarakter: "Kalimat dialog"\` (kalimat singkat, enak diucapkan 1–2 detik agar tempo cepat & hidup).
-- Jika ingin karakter mengganti teks banner/spanduk, gunakan format: \`NamaKarakter membawa banner demo "TEKS SINGKAT"\`.
+- Dialog WAJIB memakai format: \`NamaKarakter: "Kalimat dialog"\` atau \`NamaKarakter ekspresi: "Kalimat dialog"\` (boleh 1–2 kalimat alami yang pas untuk membangun konflik & reaksi).
 - Jangan mencampur 2 properti atau 2 latar dalam 1 baris yang sama.
-- Jika berganti lokasi, **taruh perintah \`latar: ...\` di baris sendiri** sebelum adegan di lokasi itu dimulai.
+- Jika memang berpindah lokasi (sesuai batas lokasi), taruh perintah \`latar: ...\` di baris sendiri.
 
-# 2. KARAKTER YANG BOLEH DIPAKAI (HANYA DAFTAR INI)
+# 3. KARAKTER YANG BOLEH DIPAKAI (HANYA DAFTAR INI)
 ${charLines.join('\n')}
 
-# 3. LATAR BELAKANG YANG TERSEDIA (TARUH 1 BARIS SENDIRI)
+# 4. LATAR BELAKANG YANG TERSEDIA (TARUH 1 BARIS SENDIRI)
 ${bgLines.join('\n')}
 
-# 4. PROPERTI 2D/2.5D YANG TERSEDIA (HANYA DAFTAR INI)
+# 5. PROPERTI 2D/2.5D YANG TERSEDIA (OPSIONAL — PAKAI SEPERLUNYA)
 - **Kendaraan** (naik/datang & turun): ${vehicles}
 - **Pegangan** (pegang/bawa & taruh/lepas): ${heldItems}
 - **Perabot** (duduk/berdiri atau munculkan): ${furniture}
 - **Benda Panggung** (munculkan): ${scenery}
 
-# 5. POLA PERINTAH RESMI PARSER
+# 6. POLA PERINTAH RESMI PARSER
 - **Ganti latar**: \`latar: nama_latar\`
-- **Dialog**: \`Nama: "Kalimat"\` (bisa ditambah ekspresi/gerakan di depan titik dua, contoh: \`${sampleA} senang: "Halo!"\`)
+- **Dialog**: \`Nama: "Kalimat"\` (contoh berekspresi: \`${sampleA} senang: "Halo!"\`)
 - **Mendekat / Menjauh / Menghadap**:
   - \`${sampleA} mendekati ${sampleB}\`
   - \`${sampleA} menjauhi ${sampleB}\`
@@ -209,8 +264,6 @@ ${bgLines.join('\n')}
 - **Kendaraan** (arah masuk opsional: \`dari kiri\` atau \`dari kanan\`):
   - \`${sampleA} datang mengendarai sepeda motor dari kanan\`
   - \`${sampleA} turun dari sepeda motor\`
-  - \`${sampleA} datang mengendarai mobil dari kiri\`
-  - \`${sampleA} turun dari mobil\`
 - **Duduk / Berdiri di perabot**:
   - \`${sampleA} duduk di kursi\`
   - \`${sampleA} berdiri dari kursi\`
@@ -222,32 +275,18 @@ ${bgLines.join('\n')}
   - \`munculkan api unggun\`
   - \`munculkan meja\`
 
-# 6. KATA KUNCI GERAKAN & EKSPRESI RESMI
+# 7. KATA KUNCI GERAKAN & EKSPRESI RESMI
 - **Gerakan**: ${MOVEMENT_PROMPT_LIST.join(', ')}
 - **Ekspresi**: ${EXPRESSION_PROMPT_LIST.join(', ')}
 
-# 7. CONTOH FORMAT OUTPUT YANG BENAR
-latar: ${exampleOpeningBg}
-${sampleA} berjalan
-${sampleA} berhenti bertemu ${sampleMeet}
-${sampleA}: "Halo, sedang apa di sini?"
-${sampleMeet} melambai
-${sampleMeet}: "Lagi jalan santai, ayo ikut!"
-${sampleA} tertawa
-latar: depan rumah
-${sampleA} datang mengendarai sepeda motor dari kanan
-${sampleA} turun dari sepeda motor
-${sampleB} membawa banner demo "HALO SEMUA!"
-${sampleB}: "Akhirnya kamu datang!"
-latar: pantai
-${sampleB} duduk di kursi
-${sampleA} memegang payung
-${sampleA} melambai
+# 8. CONTOH CERITA YANG BENAR (UTUH, NYAMBUNG, TIDAK LOMPAT-LOMPAT)
+${exampleLines}
 
-# 8. TUGASMU SEKARANG
+# 9. TUGASMU SEKARANG
 - **Ide / Topik Cerita**: ${topicBlock}
 - **Gaya Cerita**: ${toneMeta.label} — ${toneMeta.guide}
-- **Latar Awal Wajib (Baris 1)**: ${openingBgKeyword ? `latar: ${openingBgKeyword}` : 'pilih latar awal yang paling cocok dengan cerita'}
-- **Panjang Naskah**: sekitar ${targetLines} baris (variasikan pergantian latar, properti, ekspresi, gerakan, dan dialog singkat).
+- **Latar Awal Wajib (Baris 1)**: ${openingBgKeyword ? `latar: ${openingBgKeyword}` : 'pilih 1 latar paling cocok dengan cerita'}
+- **Batas Lokasi**: ${maxScenes === 1 ? '1 latar saja (fokus penuh, tidak pindah lokasi)' : `maksimal ${maxScenes} latar (pindah hanya bila ada alasan jelas di dialog)`}
+- **Panjang Naskah**: sekitar ${targetLines} baris — utamakan alur cerita yang utuh, dialog yang saling nyambung, ekspresi yang sesuai emosi, dan *ending* yang memuaskan!
 - Langsung keluarkan naskah sesuai aturan di atas tanpa penjelasan tambahan.`;
 }

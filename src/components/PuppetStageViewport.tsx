@@ -81,6 +81,8 @@ interface PuppetStageViewportProps {
   onCameraViewChange: (view: CameraViewId) => void;
   onFlipFacing: () => void;
   onControlModeChange: (mode: ControlMode) => void;
+  autoCameraFocus?: boolean;
+  onToggleAutoCameraFocus?: () => void;
 }
 
 export const PuppetStageViewport = React.forwardRef<
@@ -159,6 +161,7 @@ export const PuppetStageViewport = React.forwardRef<
       timeline: callbacksRef.current.timeline,
       activeSubtitle: callbacksRef.current.activeSubtitle,
       stageEmpty: callbacksRef.current.stageEmpty,
+      autoCameraFocus: callbacksRef.current.autoCameraFocus,
     };
 
     const stage = new PixiPuppetStage(el, initial, {
@@ -226,6 +229,7 @@ export const PuppetStageViewport = React.forwardRef<
       timeline: props.timeline,
       activeSubtitle: props.activeSubtitle,
       stageEmpty: props.stageEmpty,
+      autoCameraFocus: props.autoCameraFocus,
     });
   }, [
     props.character,
@@ -254,6 +258,7 @@ export const PuppetStageViewport = React.forwardRef<
     props.timeline,
     props.activeSubtitle,
     props.stageEmpty,
+    props.autoCameraFocus,
   ]);
 
   return (
@@ -300,6 +305,21 @@ export const PuppetStageViewport = React.forwardRef<
                 {cam.label}
               </button>
             ))}
+
+            {props.onToggleAutoCameraFocus && (
+              <button
+                type="button"
+                onClick={props.onToggleAutoCameraFocus}
+                className={`px-2 py-0.5 rounded text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  props.autoCameraFocus !== false
+                    ? 'bg-[#6CC4A1]/20 border border-[#6CC4A1]/60 text-[#9FE4C8]'
+                    : 'text-[#8D96A5] hover:bg-[#272D37]'
+                }`}
+                title="Kamera 2.5D zoom-in & pan otomatis ke karakter yang berbicara atau beraksi"
+              >
+                Fokus Auto
+              </button>
+            )}
 
             <div className="h-3.5 w-px bg-[#2A303B] mx-0.5" aria-hidden="true" />
 

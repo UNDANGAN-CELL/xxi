@@ -30,6 +30,7 @@ export const PromptMasterModal: React.FC<PromptMasterModalProps> = ({
   const [openingBackground, setOpeningBackground] = useState<
     Exclude<BackgroundPresetId, 'custom'> | 'auto'
   >('auto');
+  const [maxScenes, setMaxScenes] = useState<1 | 2 | 3>(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
@@ -42,8 +43,9 @@ export const PromptMasterModal: React.FC<PromptMasterModalProps> = ({
         tone,
         targetLines,
         openingBackground,
+        maxScenes,
       }),
-    [characters, selectedIds, topic, tone, targetLines, openingBackground]
+    [characters, selectedIds, topic, tone, targetLines, openingBackground, maxScenes]
   );
 
   if (!open) return null;
@@ -120,8 +122,8 @@ export const PromptMasterModal: React.FC<PromptMasterModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-            <div className="md:col-span-2 space-y-1">
+          <div className="space-y-2.5">
+            <div className="space-y-1">
               <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
                 Ide / Topik Cerita (opsional)
               </label>
@@ -134,29 +136,44 @@ export const PromptMasterModal: React.FC<PromptMasterModalProps> = ({
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
-                Latar Awal (Baris 1)
-              </label>
-              <select
-                value={openingBackground}
-                onChange={(e) =>
-                  setOpeningBackground(
-                    e.target.value as Exclude<BackgroundPresetId, 'custom'> | 'auto'
-                  )
-                }
-                className="w-full bg-[#121418] border border-[#2A303B] rounded-md px-2 py-1.5 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#E5A035]"
-              >
-                <option value="auto">Otomatis sesuai cerita</option>
-                {BACKGROUND_PRESETS.map((bg) => (
-                  <option key={bg.id} value={bg.id}>
-                    {bg.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+              <div className="space-y-1">
+                <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
+                  Latar Awal (Baris 1)
+                </label>
+                <select
+                  value={openingBackground}
+                  onChange={(e) =>
+                    setOpeningBackground(
+                      e.target.value as Exclude<BackgroundPresetId, 'custom'> | 'auto'
+                    )
+                  }
+                  className="w-full bg-[#121418] border border-[#2A303B] rounded-md px-2 py-1.5 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#E5A035]"
+                >
+                  <option value="auto">Otomatis sesuai cerita</option>
+                  {BACKGROUND_PRESETS.map((bg) => (
+                    <option key={bg.id} value={bg.id}>
+                      {bg.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
+                  Batas Latar
+                </label>
+                <select
+                  value={maxScenes}
+                  onChange={(e) => setMaxScenes(Number(e.target.value) as 1 | 2 | 3)}
+                  className="w-full bg-[#121418] border border-[#2A303B] rounded-md px-2 py-1.5 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#E5A035]"
+                >
+                  <option value={1}>1 latar (Fokus)</option>
+                  <option value={2}>Maks. 2 latar</option>
+                  <option value={3}>Maks. 3 latar</option>
+                </select>
+              </div>
+
               <div className="space-y-1">
                 <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
                   Gaya
@@ -173,6 +190,7 @@ export const PromptMasterModal: React.FC<PromptMasterModalProps> = ({
                   ))}
                 </select>
               </div>
+
               <div className="space-y-1">
                 <label className="block text-[10.5px] font-medium text-[#C8CFD9]">
                   Panjang

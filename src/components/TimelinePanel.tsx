@@ -88,10 +88,12 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
     return undefined;
   }, [scrubbing, draggingKf, clip.duration]);
 
-  const ticks = Array.from(
-    { length: Math.floor(clip.duration) + 1 },
-    (_, i) => i
-  );
+  const tickStep =
+    clip.duration <= 16 ? 1 : clip.duration <= 32 ? 2 : clip.duration <= 70 ? 5 : clip.duration <= 140 ? 10 : 15;
+  const ticks: number[] = [];
+  for (let s = 0; s <= Math.floor(clip.duration); s += tickStep) {
+    ticks.push(s);
+  }
   const playheadPct = (Math.min(clip.duration, Math.max(0, playheadTime)) / Math.max(0.1, clip.duration)) * 100;
 
   return (
@@ -163,6 +165,9 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
                 <option value="linear">Linear</option>
                 <option value="smooth">Halus</option>
                 <option value="easeInOut">Ease In-Out</option>
+                <option value="power2.out">Power2 Out</option>
+                <option value="back.out">Back Out</option>
+                <option value="elastic.out">Elastic Out</option>
               </select>
             </div>
           )}
@@ -181,11 +186,12 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({
               onChange={(e) => onDurationChange(Number(e.target.value))}
               className="bg-[#121418] border border-[#2A303B] rounded px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-[#E6E9EF] focus:outline-none focus:border-[#4A90D9]"
             >
-              <option value={4}>4d</option>
-              <option value={8}>8d</option>
-              <option value={12}>12d</option>
-              <option value={20}>20d</option>
-              <option value={30}>30d</option>
+              {[4, 8, 12, 20, 30, 60, 90, 120, 180].map((d) => (
+                <option key={d} value={d}>{d}d</option>
+              ))}
+              {![4, 8, 12, 20, 30, 60, 90, 120, 180].includes(clip.duration) && (
+                <option value={clip.duration}>{clip.duration}d</option>
+              )}
             </select>
           </label>
           {clip.keyframes.length > 0 && (

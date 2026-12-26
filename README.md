@@ -40,7 +40,7 @@ Kemudian buka `http://localhost:3000`.
 - Rekaman suara per dialog dan efek suara.
 - Pilihan rasio panggung 9:16 dan 16:9 serta ekspor video.
 - Storyboard Tahap 5A: pemisahan/penggabungan kelompok adegan dan durasi.
-- Kolom subtitle opsional per dialog; **subtitle belum dirender ke hasil video pada Tahap 5A**.
+- Kolom subtitle opsional per dialog; subtitle dirender langsung ke kanvas panggung dan hasil ekspor video.
 
 ## Status pengujian
 
@@ -53,7 +53,7 @@ Paket ini merupakan proyek sumber lengkap. Pemeriksaan arsip dan struktur file d
 - Audio TTS disimpan pada data proyek sehingga ekspor berikutnya dapat menggunakan audio yang sama tanpa membuat ulang.
 - Audio rekaman mikrofon, unggahan, dan TTS dialirkan melalui Web Audio ke `MediaRecorder`.
 - Browser `speechSynthesis` tidak dapat direkam langsung oleh `MediaRecorder`; karena itu dialog yang hanya mengandalkan suara bawaan browser akan disiapkan menjadi audio TTS sebelum ekspor.
-- Jika API key belum tersedia atau pembuatan audio gagal, proses ekspor dibatalkan dengan pesan kesalahan agar tidak menghasilkan video tanpa suara secara diam-diam.
+- Jika API key belum tersedia atau pembuatan audio gagal, perekaman video tetap berjalan tanpa suara untuk dialog yang gagal disertai pesan peringatan. Rekam suara lewat mikrofon atau atur `GEMINI_API_KEY` untuk mengaktifkan suara AI.
 - Untuk ekspor melalui tab Timeline, pastikan sumber audio sudah tersedia pada jalur audio timeline.
 
 
