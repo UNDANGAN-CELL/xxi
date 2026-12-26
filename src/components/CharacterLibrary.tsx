@@ -1124,22 +1124,34 @@ export const CharacterLibrary: React.FC<CharacterLibraryProps> = ({
 
       {/* Pengaturan tampilan panggung di bagian bawah */}
       <div className="p-3 border-t border-[#2A303B] space-y-2">
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => onToggleStageOption('showBones')}
+            title="Tampilkan / sembunyikan bulatan titik gerak manual"
+            className={`px-1.5 py-1.5 rounded text-[11px] border transition-colors cursor-pointer whitespace-nowrap ${
+              stageOptions.showBones
+                ? 'bg-[#1F242C] border-[#E5A035]/60 text-[#E6E9EF]'
+                : 'bg-transparent border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
+            }`}
+          >
+            Titik Gerak
+          </button>
           <button
             type="button"
             onClick={() => onToggleStageOption('showWayangRods')}
-            className={`px-2 py-1.5 rounded text-xs border transition-colors cursor-pointer ${
+            className={`px-1.5 py-1.5 rounded text-[11px] border transition-colors cursor-pointer whitespace-nowrap ${
               stageOptions.showWayangRods
                 ? 'bg-[#1F242C] border-[#E5A035]/60 text-[#E6E9EF]'
                 : 'bg-transparent border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
             }`}
           >
-            Tuding Wayang
+            Tuding
           </button>
           <button
             type="button"
             onClick={() => onToggleStageOption('showGrid')}
-            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs border transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded text-[11px] border transition-colors cursor-pointer whitespace-nowrap ${
               stageOptions.showGrid
                 ? 'bg-[#1F242C] border-[#4A90D9]/60 text-[#E6E9EF]'
                 : 'bg-transparent border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'

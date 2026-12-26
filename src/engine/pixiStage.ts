@@ -1945,8 +1945,8 @@ export class PixiPuppetStage {
     const world = this.screenToWorld(e.clientX, e.clientY);
     const local = this.screenToCharLocal(e.clientX, e.clientY);
 
-    // 1. Check Wayang handles first in Wayang mode
-    if (!this.state.stageEmpty && this.state.controlMode === 'wayang') {
+    // 1. Check Wayang handles first in Wayang mode (only when manual dots are visible)
+    if (!this.state.stageEmpty && this.state.controlMode === 'wayang' && this.state.options.showBones) {
       const hitW = this.findWayangHandleAt(local.x, local.y);
       if (hitW) {
         this.timelinePreviewActive = false;
@@ -1973,7 +1973,7 @@ export class PixiPuppetStage {
         }
         return;
       }
-    } else if (!this.state.stageEmpty && (this.state.options.showBones || this.state.selectedBoneId)) {
+    } else if (!this.state.stageEmpty && this.state.options.showBones) {
       // Detail 14-bone mode
       const hitJoint = this.findJointAtPoint(local.x, local.y);
       if (hitJoint && this.worldBones) {
@@ -2059,7 +2059,9 @@ export class PixiPuppetStage {
     if (this.dragMode === 'none') {
       const local = this.screenToCharLocal(e.clientX, e.clientY);
       if (this.state.controlMode === 'wayang') {
-        const hw = this.findWayangHandleAt(local.x, local.y);
+        const hw = this.state.options.showBones
+          ? this.findWayangHandleAt(local.x, local.y)
+          : null;
         this.hoveredWayang = hw;
         this.hoveredBoneId = null;
         this.app.canvas.style.cursor = hw
@@ -2849,6 +2851,7 @@ export class PixiPuppetStage {
     );
     if (
       !this.captureCanvas &&
+      this.state.options.showBones &&
       (this.state.extraActors?.length ?? 0) > 0 &&
       this.state.characterSelected
     ) {
@@ -3407,13 +3410,15 @@ export class PixiPuppetStage {
       this.state.cameraView === 'side' && Boolean(char.sideImageDataUrl);
     if (useCustomSide) return;
 
-    // In Wayang mode, hide heavy bone overlays and draw 4 friendly Dalang handles + wooden rods!
+    // In Wayang mode, hide heavy bone overlays and draw 4 friendly Dalang handles + wooden rods only when enabled
     if (this.state.controlMode === 'wayang') {
-      if (!this.state.options.showBones && !this.state.characterSelected) return;
+      const showRods = this.state.options.showWayangRods && this.state.cameraView !== 'face';
+      const showHandles = this.state.options.showBones;
+      if (!showRods && !showHandles) return;
       const handles = this.getWayangHandles(wbMap);
 
       // Subtle slender puppet rods ("tuding") extending below body & hands
-      if (this.state.options.showWayangRods && this.state.cameraView !== 'face') {
+      if (showRods) {
         for (const rid of ['leftHand', 'rightHand', 'body'] as WayangHandleId[]) {
           const p = handles[rid];
           this.wayangRodsGraphics
@@ -3426,6 +3431,8 @@ export class PixiPuppetStage {
             });
         }
       }
+
+      if (!showHandles) return;
 
       // 4 crisp interactive handles
       const colors: Record<WayangHandleId, number> = {
@@ -3475,6 +3482,7 @@ export class PixiPuppetStage {
     }
 
     // Detail 14-bone mode
+    if (!this.state.options.showBones) return;
     const f = this.smoothedFacing * this.smoothedSideCompression;
     for (const bone of char.rig.bones) {
       if (!bone.visible || !bone.parentId) continue;

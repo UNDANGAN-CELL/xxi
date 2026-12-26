@@ -79,6 +79,7 @@ import {
 import {
   getCombinedPlaybackRate,
   getFullTrackTime,
+  isClipPlaying,
   isFullTrackPlaying,
   loadClip,
   playClip,
@@ -253,11 +254,11 @@ export default function App() {
   } | null>(null);
 
   const [stageOptions, setStageOptions] = useState<StageOptions>({
-    showBones: true,
+    showBones: false,
     showGrid: false,
     showCheckerboard: false,
-    showSelectionBox: true,
-    showWayangRods: true,
+    showSelectionBox: false,
+    showWayangRods: false,
   });
 
   const [past, setPast] = useState<HistorySnapshot[]>([]);
@@ -280,6 +281,7 @@ export default function App() {
   const storyStepStartRef = useRef<number | null>(null);
   const storyStepWaitMsRef = useRef<number>(0);
   const storyRemainingMsRef = useRef<number | null>(null);
+  const storySpeechPendingRef = useRef<boolean>(false);
   const projectRef = useRef<StudioProject>(project);
   projectRef.current = project;
   const charactersRef = useRef<CharacterAsset[]>(characters);
@@ -1160,26 +1162,36 @@ export default function App() {
           actor.speechText = step.dialogue ?? 'Halo!';
           actor.showSpeechBubble = true;
           if (step.audioDataUrl) {
+            storySpeechPendingRef.current = true;
             playClip(
               step.audioDataUrl,
               voiceEffectsRef.current[actor.characterId],
               voiceEnabledRef.current,
               storySpeedRef.current,
-              voiceTuningRef.current[actor.characterId]
+              voiceTuningRef.current[actor.characterId],
+              () => {
+                storySpeechPendingRef.current = false;
+              }
             );
-          } else if (!exportRef.current) {
+          } else if (!exportRef.current && voiceEnabledRef.current) {
+            storySpeechPendingRef.current = true;
             speakCharacterLine(
               actor.speechText,
               actor.characterId,
               actor.label,
               voiceEnabledRef.current,
-              undefined,
+              () => {
+                storySpeechPendingRef.current = false;
+              },
               ttsVoicesRef.current[actor.characterId],
               storySpeedRef.current,
               voiceTuningRef.current[actor.characterId]
             );
+          } else {
+            storySpeechPendingRef.current = false;
           }
         } else if (step.action === 'action') {
+          storySpeechPendingRef.current = false;
           actor.movement = step.movement ?? 'idle';
           if (step.expression) actor.expression = step.expression;
           // Jalan/lari tanpa tujuan: melangkah ke arah hadap, kecuali "di tempat"
@@ -1264,7 +1276,7 @@ export default function App() {
               voiceEffectsRef.current[step.actorCharacterId],
               voiceTuningRef.current[step.actorCharacterId]
             ) +
-            0.15) /
+            0.35) /
           speed
         : step.durationSec / speed;
     const defaultWaitMs = Math.max(250, seconds * 1000);
@@ -1276,7 +1288,8 @@ export default function App() {
     storyStepWaitMsRef.current = waitMs;
     storyStepStartRef.current = performance.now();
 
-    storyTimerRef.current = window.setTimeout(() => {
+    const advanceToNext = () => {
+      storySpeechPendingRef.current = false;
       storyStepStartRef.current = null;
       const nextIdx = storyStepIndex + 1;
       if (nextIdx < storyStepsRef.current.length) {
@@ -1289,7 +1302,44 @@ export default function App() {
         stopAllStorySpeaking();
         notify('Cerita selesai diputar!');
       }
-    }, waitMs);
+    };
+
+    const isStillSpeaking = () => {
+      if (step.action !== 'talk' || !voiceEnabledRef.current) return false;
+      if (step.audioDataUrl) {
+        return storySpeechPendingRef.current || isClipPlaying();
+      }
+      if (exportRef.current) return false;
+      const browserBusy =
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+      return storySpeechPendingRef.current || browserBusy;
+    };
+
+    // Jika dialog belum selesai diucapkan saat timer habis (misal kata terakhir seperti "berkaca-kaca"),
+    // tunggu sampai suara benar-benar selesai + jeda napas 280ms (maksimal tambahan 6 detik agar tidak macet).
+    let extraWaitedMs = 0;
+    const MAX_EXTRA_WAIT_MS = 6000;
+    const CHECK_INTERVAL_MS = 120;
+    const TAIL_BREATH_MS = 280;
+
+    const scheduleCheck = (delayMs: number) => {
+      storyTimerRef.current = window.setTimeout(() => {
+        if (isStillSpeaking() && extraWaitedMs < MAX_EXTRA_WAIT_MS) {
+          extraWaitedMs += CHECK_INTERVAL_MS;
+          scheduleCheck(CHECK_INTERVAL_MS);
+          return;
+        }
+        if (step.action === 'talk' && voiceEnabledRef.current && extraWaitedMs > 0) {
+          storyTimerRef.current = window.setTimeout(advanceToNext, TAIL_BREATH_MS);
+          return;
+        }
+        advanceToNext();
+      }, delayMs);
+    };
+
+    scheduleCheck(waitMs);
 
     return () => {
       if (storyTimerRef.current !== null) {

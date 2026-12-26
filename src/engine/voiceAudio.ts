@@ -118,7 +118,8 @@ export function playClip(
   effect: VoiceEffectId = 'normal',
   audible = true,
   speed = 1,
-  tuning?: Partial<VoiceTuning>
+  tuning?: Partial<VoiceTuning>,
+  onEnded?: () => void
 ): void {
   stopClip();
   const mine = token;
@@ -226,13 +227,19 @@ export function playClip(
       },
     };
     source.onended = () => {
+      const finishedNaturally = mine === token;
       cleanup();
+      if (finishedNaturally) onEnded?.();
     };
   };
 
   const cached = cache.get(dataUrl);
   if (cached) start(cached);
-  else void loadClip(dataUrl).then(start).catch(() => {});
+  else void loadClip(dataUrl).then(start).catch(() => onEnded?.());
+}
+
+export function isClipPlaying(): boolean {
+  return Boolean(active);
 }
 
 /** Bukaan mulut 0..1 dari volume rekaman/Audio Full; null bila tidak ada audio aktif. */

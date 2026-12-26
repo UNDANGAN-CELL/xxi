@@ -46,12 +46,23 @@ export function getShortCharacterName(name: string): string {
 export const STORY_SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 2] as const;
 
 export function estimateDialogueDuration(text: string): number {
-  const words = text
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  const raw = 0.95 + words * 0.3;
-  return Number(Math.max(1.1, Math.min(5.5, raw)).toFixed(1));
+  const clean = text.trim();
+  if (!clean) return 1.2;
+  // Hitung suku kata Indonesia (vokal berurutan = 1 gugus vokal) + jeda tanda baca
+  const syllableMatches = clean.toLowerCase().match(/[aiueo]+/g);
+  const syllables = Math.max(syllableMatches?.length ?? 0, clean.split(/\s+/).filter(Boolean).length * 2);
+  const commas = (clean.match(/,/g) ?? []).length;
+  const ellipses = (clean.match(/\.{2,}|…/g) ?? []).length;
+  const sentenceStops = (clean.match(/[.!?]+/g) ?? []).length;
+  const hyphenPauses = (clean.match(/-/g) ?? []).length;
+  const raw =
+    0.85 +
+    syllables * 0.195 +
+    commas * 0.24 +
+    ellipses * 0.45 +
+    Math.max(0, sentenceStops - ellipses) * 0.28 +
+    hyphenPauses * 0.08;
+  return Number(Math.max(1.4, Math.min(14, raw)).toFixed(1));
 }
 
 export function estimateStepDuration(step: Pick<StoryStep, 'action' | 'dialogue' | 'movement' | 'propAction'>): number {
