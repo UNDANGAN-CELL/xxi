@@ -1,6 +1,7 @@
 import type { BackgroundPresetId, CharacterAsset } from '../types/puppet';
 import { BACKGROUND_PRESETS } from './backgrounds';
 import { BUILTIN_PROPS } from './propsCatalog';
+import { MOOD_MUSIC_LIST } from './moodMusic';
 import { getShortCharacterName } from './storyScript';
 
 export type PromptToneId = 'lucu' | 'edukasi' | 'drama' | 'petualangan' | 'bebas';
@@ -137,6 +138,10 @@ export function buildMasterScriptPrompt(options: MasterPromptOptions): string {
     (bg) => `- latar: ${BG_PROMPT_KEYWORD[bg.id] ?? bg.label.toLowerCase()}  (${bg.label})`
   );
 
+  const musicLines = MOOD_MUSIC_LIST.map(
+    (m) => `- musik: ${m.id}  (${m.label} — ${m.desc})`
+  );
+
   const vehicles = BUILTIN_PROPS.filter((p) => p.category === 'kendaraan')
     .map((p) => p.label.toLowerCase())
     .join(', ');
@@ -180,6 +185,7 @@ export function buildMasterScriptPrompt(options: MasterPromptOptions): string {
   const exampleLines =
     maxScenes >= 2
       ? `latar: ${exampleOpeningBg}
+musik: santai
 ${sampleA} berjalan
 ${sampleA} bingung: "Aduh, kok uang jajan tinggal dua ribu doang ya?"
 ${sampleB} mendekati ${sampleA}
@@ -189,21 +195,27 @@ ${sampleB} menunjuk
 ${sampleB} bangga: "Kita ke pasar, bantuin pedagang beres-beres dulu!"
 ${sampleA} mengangguk: "Nah, itu baru ide masuk akal. Ayo berangkat!"
 latar: pasar
+musik: lucu
 ${sampleA} berjalan
 ${sampleB} mendekati ${sampleA}
 ${sampleB} melambai: "Siap-siap ya, nanti bayarannya es teh manis!"
+musik: kaget
 ${sampleA} terkejut: "Loh, kukira dapet makan siang lengkap?"
 ${sampleB} tertawa: "Yang penting tenggorokan aman dulu, perut nyusul!"
 ${sampleA} tepuk tangan: "Haha yaudah deh, gas!"`
       : `latar: ${exampleOpeningBg}
+musik: santai
 ${sampleA} duduk di kursi
 ${sampleA} bingung: "Kok dari tadi nggak ada yang dateng ya?"
 ${sampleB} mendekati ${sampleA}
 ${sampleB} senang: "Eh, kamu lagi nungguin aku kan?"
 ${sampleA} terkejut: "Bukan, aku lagi nunggu pesanan mie ayam yang nggak nyampe-nyampe."
+musik: degdegan
 ${sampleB} angkat bahu: "Loh, tadi di depan ada yang nitip mie ayam buat aku."
+musik: kaget
 ${sampleA} marah: "Hah?! Jangan bilang itu udah kamu habisin!"
 ${sampleB} malu: "Cuma tinggal kuahnya sih... tapi sumpah rasanya enak banget."
+musik: lucu
 ${sampleA} tangan di dagu: "Berarti kamu yang makan punyaku dong?!"
 ${sampleB} tertawa: "Anggap aja aku bantu cicipin biar nggak basi!"
 ${sampleA} menggeleng: "Alasan klasik! Besok kamu yang traktir dobel ya."
@@ -226,6 +238,7 @@ ${castLimitRule}
   4. **Puncak (*Punchline*) & Penutup**: Selesaikan masalah dengan kejutan lucu, pesan hangat, atau *ending* yang memuaskan.
 - **BAHASA NATURAL**: Gunakan bahasa Indonesia percakapan sehari-hari yang luwes, santai, dan hidup (bukan bahasa buku kaku).
 - **DISIPLIN PROPERTI**: Pakai **maksimal 1–2 properti** yang benar-benar penting bagi alur cerita. Jangan memunculkan properti/kendaraan hanya untuk hiasan atau pamer!
+- **MUSIK LATAR / SUASANA**: Sisipkan **2–4 baris \`musik: ...\`** di momen penting saja (suasana pembuka, saat konflik/tegang naik, kejutan \`musik: kaget\`, dan suasana penutup). Jangan mengganti musik di setiap baris!
 - **JANGAN BERGANTI TOPIK**: Setiap adegan dari awal sampai akhir wajib berhubungan dengan konflik utama cerita.
 
 # 2. ATURAN TEKNIS PARSER (JANGAN DILANGGAR)
@@ -240,12 +253,17 @@ ${openingBgRule}
 - Dialog WAJIB memakai format: \`NamaKarakter: "Kalimat dialog"\` atau \`NamaKarakter ekspresi: "Kalimat dialog"\` (boleh 1–2 kalimat alami yang pas untuk membangun konflik & reaksi).
 - Jangan mencampur 2 properti atau 2 latar dalam 1 baris yang sama.
 - Jika memang berpindah lokasi (sesuai batas lokasi), taruh perintah \`latar: ...\` di baris sendiri.
+- Perintah musik latar (\`musik: ...\`) wajib ditulis **di baris sendiri**, terpisah dari dialog atau aksi.
 
 # 3. KARAKTER YANG BOLEH DIPAKAI (HANYA DAFTAR INI)
 ${charLines.join('\n')}
 
 # 4. LATAR BELAKANG YANG TERSEDIA (TARUH 1 BARIS SENDIRI)
 ${bgLines.join('\n')}
+
+# 4B. MUSIK LATAR / SUASANA YANG TERSEDIA (TARUH 1 BARIS SENDIRI)
+${musicLines.join('\n')}
+- Catatan: \`musik: kaget\` adalah efek kejutan pendek (*jeng!*) dan tidak mematikan musik sebelumnya secara permanen. Gunakan \`musik: mati\` bila butuh momen benar-benar hening.
 
 # 5. PROPERTI 2D/2.5D YANG TERSEDIA (OPSIONAL — PAKAI SEPERLUNYA)
 - **Kendaraan** (naik/datang & turun): ${vehicles}
@@ -255,6 +273,7 @@ ${bgLines.join('\n')}
 
 # 6. POLA PERINTAH RESMI PARSER
 - **Ganti latar**: \`latar: nama_latar\`
+- **Musik latar / suasana**: \`musik: nama_suasana\` (contoh: \`musik: santai\`, \`musik: degdegan\`, \`musik: kaget\`, \`musik: marah\`, \`musik: lucu\`, \`musik: mati\`)
 - **Dialog**: \`Nama: "Kalimat"\` (contoh berekspresi: \`${sampleA} senang: "Halo!"\`)
 - **Mendekat / Menjauh / Menghadap**:
   - \`${sampleA} mendekati ${sampleB}\`

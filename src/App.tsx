@@ -11,6 +11,7 @@ import {
   EasingType,
   ExpressionId,
   HistorySnapshot,
+  MoodMusicId,
   MovementId,
   PoseMap,
   RootTransform,
@@ -71,6 +72,12 @@ import {
   speakCharacterLine,
   stopCharacterSpeech,
 } from './engine/voiceEngine';
+import {
+  playMoodMusic,
+  setMoodMusicDucking,
+  setMoodMusicVolume,
+  stopMoodMusic,
+} from './engine/moodMusic';
 import {
   VideoRecorder,
   downloadBlob,
@@ -239,6 +246,22 @@ export default function App() {
       return true;
     }
   });
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('puppet-studio-bgm-enabled');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [bgmVolume, setBgmVolume] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('puppet-studio-bgm-volume'));
+      return Number.isFinite(saved) && saved >= 0 && saved <= 1 ? saved : 0.45;
+    } catch {
+      return 0.45;
+    }
+  });
   const [zoom, setZoom] = useState(1);
   const [lastSavedText, setLastSavedText] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -298,6 +321,10 @@ export default function App() {
   ttsVoicesRef.current = project.ttsVoices ?? {};
   const voiceEnabledRef = useRef<boolean>(voiceEnabled);
   voiceEnabledRef.current = voiceEnabled;
+  const bgmEnabledRef = useRef<boolean>(bgmEnabled);
+  bgmEnabledRef.current = bgmEnabled;
+  const bgmVolumeRef = useRef<number>(bgmVolume);
+  bgmVolumeRef.current = bgmVolume;
   const storySpeed = Number.isFinite(project.storySpeed)
     ? Math.max(0.5, Math.min(2.5, project.storySpeed!))
     : 1;
@@ -673,6 +700,8 @@ export default function App() {
 
   const stopAllStorySpeaking = useCallback(() => {
     stopCharacterSpeech();
+    setMoodMusicDucking(false);
+    stopMoodMusic(0.35);
     setProject((curr) => {
       const synced = syncActiveActor(curr);
       const list = (synced.actors ?? []).map((a) => ({
@@ -794,6 +823,17 @@ export default function App() {
             props: nextProps,
             actors: list,
           };
+        }
+
+        if (step.action === 'music') {
+          storySpeechPendingRef.current = false;
+          setMoodMusicDucking(false);
+          if (bgmEnabledRef.current) {
+            playMoodMusic(step.musicMood ?? 'mati', bgmVolumeRef.current);
+          } else {
+            stopMoodMusic(0.25);
+          }
+          return synced;
         }
 
         // Stop previous speech bubbles & talking mouths cleanly
@@ -1148,6 +1188,7 @@ export default function App() {
             actor.movement = 'idle';
           }
         } else if (step.action === 'talk') {
+          setMoodMusicDucking(true);
           if (otherActor) {
             const dir: 1 | -1 = otherActor.transform.x >= actor.transform.x ? 1 : -1;
             actor.facing = dir;
@@ -1192,6 +1233,7 @@ export default function App() {
           }
         } else if (step.action === 'action') {
           storySpeechPendingRef.current = false;
+          setMoodMusicDucking(false);
           actor.movement = step.movement ?? 'idle';
           if (step.expression) actor.expression = step.expression;
           // Jalan/lari tanpa tujuan: melangkah ke arah hadap, kecuali "di tempat"
@@ -1215,6 +1257,7 @@ export default function App() {
             });
           }
         } else if (step.action === 'expression') {
+          setMoodMusicDucking(false);
           actor.expression = step.expression ?? 'neutral';
           actor.movement = 'idle';
         }
@@ -1369,6 +1412,7 @@ export default function App() {
       }
       setIsStoryPlaying(false);
       stopCharacterSpeech();
+      stopMoodMusic(0.3);
       return;
     }
     if (
@@ -3074,6 +3118,8 @@ export default function App() {
                   <span className="text-[10px] text-[#E6E9EF] max-w-[130px] truncate">
                     {project.storySteps![storyStepIndex]?.action === 'background'
                       ? 'Latar Belakang'
+                      : project.storySteps![storyStepIndex]?.action === 'music'
+                      ? 'Musik Latar'
                       : project.storySteps![storyStepIndex]?.actorLabel}
                   </span>
                   <button
@@ -3305,6 +3351,38 @@ export default function App() {
           }}
           voiceEnabled={voiceEnabled}
           onToggleVoice={handleToggleVoice}
+          bgmEnabled={bgmEnabled}
+          bgmVolume={bgmVolume}
+          onToggleBgm={() => {
+            setBgmEnabled((prev) => {
+              const next = !prev;
+              try {
+                window.localStorage.setItem('puppet-studio-bgm-enabled', next ? '1' : '0');
+              } catch {
+                // abaikan
+              }
+              if (!next) stopMoodMusic(0.25);
+              return next;
+            });
+          }}
+          onBgmVolumeChange={(vol) => {
+            const clamped = Math.max(0, Math.min(1, vol));
+            setBgmVolume(clamped);
+            setMoodMusicVolume(clamped);
+            try {
+              window.localStorage.setItem('puppet-studio-bgm-volume', String(clamped));
+            } catch {
+              // abaikan
+            }
+          }}
+          onPreviewBgm={(mood: MoodMusicId) => {
+            unlockAudio();
+            if (mood === 'mati') {
+              stopMoodMusic(0.3);
+            } else {
+              playMoodMusic(mood, bgmVolumeRef.current);
+            }
+          }}
           onSpeakNow={handleSpeakNow}
         />
         </VoiceContext.Provider>

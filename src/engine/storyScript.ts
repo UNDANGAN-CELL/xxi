@@ -8,6 +8,7 @@ import {
 } from '../types/puppet';
 import { BACKGROUND_PRESETS } from './backgrounds';
 import { getBuiltinPropMeta, matchBuiltinProp } from './propsCatalog';
+import { getMoodMusicLabel, matchMoodMusic } from './moodMusic';
 import { getEasingForAction, getTransitionDurationForStep } from './timeline';
 
 export const DEFAULT_SAMPLE_STORY = `Budi mendekati Sapi Moli
@@ -30,6 +31,7 @@ export const STORY_ACTION_OPTIONS: Array<{ id: StoryActionType; label: string }>
   { id: 'move-right', label: 'Geser ke kanan' },
   { id: 'center', label: 'Ke tengah panggung' },
   { id: 'background', label: 'Ganti latar belakang' },
+  { id: 'music', label: 'Musik latar / suasana' },
   { id: 'prop-use', label: 'Pakai / kendarai properti' },
   { id: 'prop-leave', label: 'Turun / lepas properti' },
 ];
@@ -65,7 +67,7 @@ export function estimateDialogueDuration(text: string): number {
   return Number(Math.max(1.4, Math.min(14, raw)).toFixed(1));
 }
 
-export function estimateStepDuration(step: Pick<StoryStep, 'action' | 'dialogue' | 'movement' | 'propAction'>): number {
+export function estimateStepDuration(step: Pick<StoryStep, 'action' | 'dialogue' | 'movement' | 'propAction' | 'musicMood'>): number {
   if (step.action === 'talk' && step.dialogue) {
     return estimateDialogueDuration(step.dialogue);
   }
@@ -84,6 +86,9 @@ export function estimateStepDuration(step: Pick<StoryStep, 'action' | 'dialogue'
   }
   if (step.action === 'background') {
     return 0.6;
+  }
+  if (step.action === 'music') {
+    return step.musicMood === 'kaget' ? 0.85 : 0.45;
   }
   if (step.action === 'prop-use') {
     return step.propAction === 'ride' ? 1.5 : 0.9;
@@ -366,7 +371,29 @@ export function parseStoryScript(
     const clean = clause.replace(/^[-*•\d.)\s]+/, '').trim();
     if (!clean) continue;
 
-    // 0. Explicit background directive: "latar: malam", "lokasi: depan rumah", "tempat: pantai"
+    // 0. Explicit background music directive: "musik: degdegan", "bgm: lucu", "musik: kaget", "musik: mati"
+    const musicDirectiveMatch = clean.match(
+      /^(?:musik|bgm|backsound|musik\s*latar|irama|sfx)\s*[:=-]\s*(.+)$/i
+    );
+    if (musicDirectiveMatch) {
+      const targetMood = matchMoodMusic(musicDirectiveMatch[1]);
+      if (targetMood) {
+        steps.push({
+          id: makeStoryStepId(),
+          actorCharacterId: (lastActor ?? fallbackCandidate).char.id,
+          actorLabel: (lastActor ?? fallbackCandidate).shortName,
+          action: 'music',
+          musicMood: targetMood,
+          durationSec: targetMood === 'kaget' ? 0.85 : 0.45,
+          autoDuration: true,
+          rawText: clean,
+          recognized: true,
+        });
+        continue;
+      }
+    }
+
+    // 0b. Explicit background directive: "latar: malam", "lokasi: depan rumah", "tempat: pantai"
     const bgDirectiveMatch = clean.match(/^(?:latar|background|lokasi|tempat|suasana)\s*[:=-]\s*(.+)$/i);
     if (bgDirectiveMatch) {
       const targetBg = matchBackgroundPreset(bgDirectiveMatch[1]);
@@ -849,6 +876,8 @@ export function formatStoryStepSummary(step: StoryStep): string {
   switch (step.action) {
     case 'background':
       return `Latar: ${getBackgroundLabel(step.backgroundPreset) || 'Berubah'}`;
+    case 'music':
+      return `Musik: ${getMoodMusicLabel(step.musicMood)}`;
     case 'prop-use': {
       const label = getBuiltinPropMeta(step.propId)?.label ?? 'Properti';
       const verb =

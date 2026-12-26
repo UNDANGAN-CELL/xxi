@@ -5,6 +5,7 @@ import {
   CharacterAsset,
   ControlMode,
   ExpressionId,
+  MoodMusicId,
   MovementId,
   PoseMap,
   RootTransform,
@@ -56,6 +57,11 @@ interface ControlsPanelProps {
   onSyncStoryTimeline?: (steps: StoryStep[]) => void;
   voiceEnabled: boolean;
   onToggleVoice: () => void;
+  bgmEnabled: boolean;
+  bgmVolume: number;
+  onToggleBgm: () => void;
+  onBgmVolumeChange: (volume: number) => void;
+  onPreviewBgm: (mood: MoodMusicId) => void;
   onSpeakNow: (text: string) => void;
 }
 
@@ -117,6 +123,11 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
   onSyncStoryTimeline,
   voiceEnabled,
   onToggleVoice,
+  bgmEnabled,
+  bgmVolume,
+  onToggleBgm,
+  onBgmVolumeChange,
+  onPreviewBgm,
   onSpeakNow,
 }) => {
   const [tab, setTab] = useState<'dalang' | 'naskah' | 'detail'>('naskah');
@@ -206,6 +217,11 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
             onStorySpeedChange={onStorySpeedChange}
             voiceEnabled={voiceEnabled}
             onToggleVoice={onToggleVoice}
+            bgmEnabled={bgmEnabled}
+            bgmVolume={bgmVolume}
+            onToggleBgm={onToggleBgm}
+            onBgmVolumeChange={onBgmVolumeChange}
+            onPreviewBgm={onPreviewBgm}
             onRawTextChange={onStoryRawTextChange}
             onStepsChange={onStoryStepsChange}
             onPlayToggle={onStoryPlayToggle}

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Edit3,
   FileText,
+  Music,
   Pause,
   Play,
   Plus,
@@ -22,12 +23,14 @@ import {
   BuiltinPropId,
   CharacterAsset,
   ExpressionId,
+  MoodMusicId,
   MovementId,
   StoryActionType,
   StoryStep,
   TtsVoiceId,
 } from '../types/puppet';
 import { BACKGROUND_PRESETS } from '../engine/backgrounds';
+import { MOOD_MUSIC_LIST } from '../engine/moodMusic';
 import { BUILTIN_PROPS, getBuiltinPropMeta } from '../engine/propsCatalog';
 import { TTS_VOICES, VoiceContext, VoiceRow, getDefaultTtsVoice } from './VoiceRow';
 import {
@@ -67,6 +70,11 @@ interface StoryPanelProps {
   onStorySpeedChange: (speed: number) => void;
   voiceEnabled: boolean;
   onToggleVoice: () => void;
+  bgmEnabled: boolean;
+  bgmVolume: number;
+  onToggleBgm: () => void;
+  onBgmVolumeChange: (volume: number) => void;
+  onPreviewBgm: (mood: MoodMusicId) => void;
   onRawTextChange: (text: string) => void;
   onStepsChange: (steps: StoryStep[]) => void;
   onPlayToggle: () => void;
@@ -89,6 +97,11 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
   onStorySpeedChange,
   voiceEnabled,
   onToggleVoice,
+  bgmEnabled,
+  bgmVolume,
+  onToggleBgm,
+  onBgmVolumeChange,
+  onPreviewBgm,
   onRawTextChange,
   onStepsChange,
   onPlayToggle,
@@ -115,6 +128,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
   const [movement, setMovement] = useState<MovementId>('idle');
   const [expression, setExpression] = useState<ExpressionId>('happy');
   const [backgroundPreset, setBackgroundPreset] = useState<BackgroundPresetId | ''>('');
+  const [musicMood, setMusicMood] = useState<MoodMusicId>('degdegan');
   const [propId, setPropId] = useState<BuiltinPropId>('sepeda_motor');
   const [propText, setPropText] = useState('');
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | ''>('');
@@ -135,6 +149,8 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
           : s.action === 'background'
           ? s.action === 'background' &&
             s.backgroundPreset === p.backgroundPreset
+          : s.action === 'music'
+          ? p.action === 'music' && s.musicMood === p.musicMood
           : s.action === p.action &&
             s.actorCharacterId === p.actorCharacterId &&
             (s.rawText ?? '') === (p.rawText ?? '')
@@ -178,6 +194,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
     setMovement('idle');
     setExpression('talking');
     setBackgroundPreset('');
+    setMusicMood('degdegan');
     setPropId('sepeda_motor');
     setPropText('');
     setEnterFrom('');
@@ -200,6 +217,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
     setMovement(step.movement ?? 'idle');
     setExpression(step.expression ?? 'happy');
     setBackgroundPreset(step.backgroundPreset ?? '');
+    setMusicMood(step.musicMood ?? 'degdegan');
     setPropId(step.propId ?? 'sepeda_motor');
     setPropText(step.propText ?? '');
     setEnterFrom(step.enterFrom ?? '');
@@ -235,7 +253,10 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
       backgroundPreset:
         action === 'background'
           ? backgroundPreset || 'night'
+          : action === 'music'
+          ? undefined
           : backgroundPreset || undefined,
+      musicMood: action === 'music' ? musicMood : undefined,
       propId:
         action === 'prop-use' || action === 'prop-leave' ? propId : undefined,
       propAction:
@@ -423,10 +444,68 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
           </button>
 
           <p className="text-[10px] leading-snug text-[#8D96A5]">
-            1 baris = 1 adegan. Contoh: <span className="text-[#C8CFD9]">Budi datang mengendarai sepeda motor</span>,{' '}
-            <span className="text-[#C8CFD9]">turun dari sepeda motor</span>,{' '}
-            <span className="text-[#C8CFD9]">malam</span>,{' '}
+            1 baris = 1 adegan. Contoh: <span className="text-[#C8CFD9]">latar: warung</span>,{' '}
+            <span className="text-[#C8CFD9]">musik: santai</span>,{' '}
+            <span className="text-[#C8CFD9]">musik: kaget</span>,{' '}
+            <span className="text-[#C8CFD9]">musik: degdegan</span>,{' '}
             <span className="text-[#C8CFD9]">Budi membawa banner demo &quot;Halo!&quot;</span>.
+          </p>
+        </section>
+
+        {/* Bagian 1B: Musik Latar & Efek Suasana */}
+        <section className="rounded-lg bg-[#121418] border border-[#2A303B] p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-[11px] font-semibold text-[#E6E9EF] inline-flex items-center gap-1.5">
+              <Music className="w-3.5 h-3.5 text-[#E5A035]" />
+              <span>Musik Latar</span>
+            </h3>
+            <button
+              type="button"
+              onClick={onToggleBgm}
+              className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer ${
+                bgmEnabled
+                  ? 'bg-[#E5A035]/20 border-[#E5A035]/60 text-[#F4C465]'
+                  : 'bg-[#181B21] border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
+              }`}
+            >
+              {bgmEnabled ? 'Aktif' : 'Mati'}
+            </button>
+          </div>
+          <div className="flex items-center gap-2 text-[10px] text-[#8D96A5]">
+            <span className="shrink-0">Volume</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(bgmVolume * 100)}
+              onChange={(e) => onBgmVolumeChange(Number(e.target.value) / 100)}
+              className="flex-1 accent-[#E5A035] h-1 cursor-pointer"
+            />
+            <span className="w-8 text-right font-mono tabular-nums text-[#C8CFD9]">
+              {Math.round(bgmVolume * 100)}%
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {MOOD_MUSIC_LIST.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onPreviewBgm(m.id)}
+                title={m.desc}
+                className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer ${
+                  m.id === 'mati'
+                    ? 'bg-[#181B21] border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
+                    : m.id === 'kaget'
+                    ? 'bg-[#D94B4B]/15 border-[#D94B4B]/45 text-[#F6A1A1] hover:bg-[#D94B4B]/25'
+                    : 'bg-[#181B21] border-[#2A303B] text-[#C8CFD9] hover:border-[#E5A035]/60 hover:text-[#E6E9EF]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[9.5px] leading-snug text-[#8D96A5]">
+            Klik untuk dengar contoh. Saat dialog bicara, musik otomatis mengecil agar suara jelas.
           </p>
         </section>
 
@@ -449,7 +528,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
               </button>
             </div>
 
-            {action !== 'background' && (
+            {action !== 'background' && action !== 'music' && (
               <div className="space-y-1.5">
                 <label className="block text-[10px] text-[#8D96A5]">Karakter</label>
                 <select
@@ -619,25 +698,53 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label className="block text-[10px] text-[#8D96A5]">
-                {action === 'background' ? 'Pilih latar belakang' : 'Ganti latar (opsional)'}
-              </label>
-              <select
-                value={action === 'background' ? backgroundPreset || 'night' : backgroundPreset}
-                onChange={(e) =>
-                  setBackgroundPreset(e.target.value as BackgroundPresetId | '')
-                }
-                className="w-full bg-[#181B21] border border-[#2A303B] rounded px-2 py-1 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#4A90D9]"
-              >
-                {action !== 'background' && <option value="">Tetap seperti sebelumnya</option>}
-                {BACKGROUND_PRESETS.map((bg) => (
-                  <option key={bg.id} value={bg.id}>
-                    {bg.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {action === 'music' ? (
+              <div className="space-y-1.5">
+                <label className="block text-[10px] text-[#8D96A5]">
+                  Pilih suasana musik latar
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={musicMood}
+                    onChange={(e) => setMusicMood(e.target.value as MoodMusicId)}
+                    className="flex-1 bg-[#181B21] border border-[#2A303B] rounded px-2 py-1 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#E5A035]"
+                  >
+                    {MOOD_MUSIC_LIST.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label} — {m.desc}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => onPreviewBgm(musicMood)}
+                    className="px-2 py-1 rounded bg-[#1F242C] hover:bg-[#272D37] border border-[#E5A035]/50 text-[10px] text-[#F4C465] cursor-pointer whitespace-nowrap"
+                  >
+                    Tes
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <label className="block text-[10px] text-[#8D96A5]">
+                  {action === 'background' ? 'Pilih latar belakang' : 'Ganti latar (opsional)'}
+                </label>
+                <select
+                  value={action === 'background' ? backgroundPreset || 'night' : backgroundPreset}
+                  onChange={(e) =>
+                    setBackgroundPreset(e.target.value as BackgroundPresetId | '')
+                  }
+                  className="w-full bg-[#181B21] border border-[#2A303B] rounded px-2 py-1 text-xs text-[#E6E9EF] focus:outline-none focus:border-[#4A90D9]"
+                >
+                  {action !== 'background' && <option value="">Tetap seperti sebelumnya</option>}
+                  {BACKGROUND_PRESETS.map((bg) => (
+                    <option key={bg.id} value={bg.id}>
+                      {bg.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-2 pt-1">
               <label className="inline-flex items-center gap-1.5 text-[10px] text-[#C8CFD9] cursor-pointer">
@@ -679,7 +786,7 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
         {(() => {
           const castMap = new Map<string, string>();
           for (const st of steps) {
-            if (st.action === 'background') continue;
+            if (st.action === 'background' || st.action === 'music') continue;
             if (!castMap.has(st.actorCharacterId)) {
               castMap.set(st.actorCharacterId, st.actorLabel);
             }
@@ -977,8 +1084,15 @@ export const StoryPanel: React.FC<StoryPanelProps> = ({
                           >
                             #{idx + 1}
                           </span>
-                          <span className="text-xs font-semibold text-[#E6E9EF] truncate">
-                            {step.action === 'background' ? 'Latar Belakang' : step.actorLabel}
+                          <span className="text-xs font-semibold text-[#E6E9EF] truncate inline-flex items-center gap-1">
+                            {step.action === 'music' && (
+                              <Music className="w-3 h-3 text-[#E5A035] shrink-0" />
+                            )}
+                            {step.action === 'background'
+                              ? 'Latar Belakang'
+                              : step.action === 'music'
+                              ? 'Musik Latar'
+                              : step.actorLabel}
                           </span>
                           <span className="text-[10px] text-[#8D96A5] font-mono tabular-nums shrink-0">
                             {startSec.toFixed(1)}–{endSec.toFixed(1)}d

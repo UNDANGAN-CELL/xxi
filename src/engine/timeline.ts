@@ -124,8 +124,8 @@ export function getTransitionDurationForStep(
         : 0.42;
   } else if (step.action === 'talk') {
     base = 0.4;
-  } else if (step.action === 'face' || step.action === 'background' || step.action === 'expression') {
-    base = 0.38;
+  } else if (step.action === 'face' || step.action === 'background' || step.action === 'expression' || step.action === 'music') {
+    base = step.action === 'music' ? 0.25 : 0.38;
   }
   return Number(Math.min(maxAllowed, base).toFixed(2));
 }
@@ -152,6 +152,11 @@ export function buildTimelineFromStorySteps(
     const transDur =
       step.transitionDurationSec ?? getTransitionDurationForStep(step);
     const mappedActorId = actorInstanceByCharId?.[step.actorCharacterId];
+
+    if (step.action === 'music') {
+      cursor += stepDur;
+      continue;
+    }
 
     const exprLabel = `${step.actorLabel}: ${step.action} (${transDur.toFixed(1)}d ${easing})`;
     keyframes.push({

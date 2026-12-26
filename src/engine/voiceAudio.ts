@@ -71,6 +71,7 @@ let master: GainNode | null = null;
 let speakers: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let exportDest: MediaStreamAudioDestinationNode | null = null;
+const auxOutputs = new Set<AudioNode>();
 let active: { stop: () => void } | null = null;
 let fullTrackSource: AudioBufferSourceNode | null = null;
 let fullTrackStartCtxTime = 0;
@@ -259,12 +260,65 @@ export function startAudioCapture(): MediaStream {
   const { ctx, master } = graph();
   exportDest = ctx.createMediaStreamDestination();
   master.connect(exportDest);
+  for (const aux of auxOutputs) {
+    try {
+      aux.connect(exportDest);
+    } catch {
+      // sudah terhubung
+    }
+  }
   return exportDest.stream;
 }
 
 export function stopAudioCapture(): void {
-  if (exportDest) master?.disconnect(exportDest);
+  if (exportDest) {
+    try {
+      master?.disconnect(exportDest);
+    } catch {
+      // sudah terputus
+    }
+    for (const aux of auxOutputs) {
+      try {
+        aux.disconnect(exportDest);
+      } catch {
+        // sudah terputus
+      }
+    }
+  }
   exportDest = null;
+}
+
+/** Akses AudioContext bersama & sambungkan jalur audio latar ke speaker + rekaman video (tanpa memicu gerak mulut). */
+export function getSharedAudioContext(): AudioContext {
+  return graph().ctx;
+}
+
+export function registerAuxAudioOutput(node: AudioNode): () => void {
+  const { ctx } = graph();
+  auxOutputs.add(node);
+  node.connect(ctx.destination);
+  if (exportDest) {
+    try {
+      node.connect(exportDest);
+    } catch {
+      // sudah terhubung
+    }
+  }
+  return () => {
+    auxOutputs.delete(node);
+    try {
+      node.disconnect(ctx.destination);
+    } catch {
+      // sudah terputus
+    }
+    if (exportDest) {
+      try {
+        node.disconnect(exportDest);
+      } catch {
+        // sudah terputus
+      }
+    }
+  };
 }
 
 /** Putar satu audio utuh melalui jalur master agar ikut tertangkap saat ekspor video. */

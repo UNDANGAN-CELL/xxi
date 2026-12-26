@@ -290,6 +290,7 @@ export type StoryActionType =
   | 'action'
   | 'expression'
   | 'background'
+  | 'music'
   | 'prop-use'
   | 'prop-leave';
 
@@ -303,6 +304,7 @@ export interface StoryStep {
   movement?: MovementId;
   expression?: ExpressionId;
   backgroundPreset?: BackgroundPresetId;
+  musicMood?: MoodMusicId;
   propId?: BuiltinPropId;
   propAction?: 'ride' | 'sit' | 'hold' | 'drop' | 'place';
   propText?: string;
@@ -330,6 +332,18 @@ export interface StoryStep {
 export type TtsVoiceId = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
 
 export type AspectRatio = '16:9' | '9:16';
+
+export type MoodMusicId =
+  | 'mati'
+  | 'santai'
+  | 'lucu'
+  | 'ceria'
+  | 'kaget'
+  | 'marah'
+  | 'degdegan'
+  | 'sedih'
+  | 'seru'
+  | 'misteri';
 
 export type AudioSegmentKind = 'dialogue' | 'music' | 'sfx' | 'silence';
 
