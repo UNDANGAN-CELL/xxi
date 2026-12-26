@@ -66,7 +66,39 @@ export type MovementId =
   | 'cheer'
   | 'sneak'
   | 'punch'
-  | 'kick';
+  | 'kick'
+  | 'crouch'
+  | 'cross_leg'
+  | 'crawl'
+  | 'lie_down'
+  | 'dead'
+  | 'slip'
+  | 'fly'
+  | 'float'
+  | 'swim'
+  | 'flip'
+  | 'roll'
+  | 'prostrate'
+  | 'meditate'
+  | 'salute'
+  | 'stance'
+  | 'row'
+  | 'back_up'
+  | 'flee'
+  | 'push'
+  | 'pull'
+  | 'scratch_head'
+  | 'cover_face'
+  | 'hold_belly'
+  | 'flex'
+  | 'raise_hand'
+  | 'hands_hips'
+  | 'hip_sway'
+  | 'sad_sit'
+  | 'panic_run'
+  | 'scream_up'
+  | 'yawn'
+  | 'peek';
 
 export type CameraViewId = 'front' | 'side' | 'face';
 
@@ -92,6 +124,20 @@ export type BackgroundPresetId =
   | 'sawah'
   | 'pantai'
   | 'hutan'
+  | 'masjid'
+  | 'kafe'
+  | 'angkringan'
+  | 'rumah_sakit'
+  | 'kantor_polisi'
+  | 'stasiun'
+  | 'mall'
+  | 'perpustakaan'
+  | 'lapangan'
+  | 'bioskop'
+  | 'bengkel'
+  | 'gunung'
+  | 'sungai'
+  | 'kuburan'
   | 'custom';
 
 export interface SceneBackground {
@@ -420,6 +466,7 @@ export interface StageOptions {
   showCheckerboard: boolean;
   showSelectionBox: boolean;
   showWayangRods: boolean;
+  ambientAnimation?: boolean;
 }
 
 export interface HistorySnapshot {

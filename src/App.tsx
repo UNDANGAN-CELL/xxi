@@ -282,6 +282,7 @@ export default function App() {
     showCheckerboard: false,
     showSelectionBox: false,
     showWayangRods: false,
+    ambientAnimation: true,
   });
 
   const [past, setPast] = useState<HistorySnapshot[]>([]);
@@ -1392,6 +1393,26 @@ export default function App() {
     };
   }, [isStoryPlaying, storyStepIndex, executeStoryStep, stopAllStorySpeaking, notify]);
 
+  const resetStageForStoryStart = useCallback(() => {
+    setActivePropId(null);
+    setSelectedBoneId(null);
+    setCharacterSelected(false);
+    flushSync(() => {
+      setProject((curr) => ({
+        ...curr,
+        actors: [],
+        activeActorId: undefined,
+        props: [],
+        speechText: '',
+        showSpeechBubble: false,
+        pose: createZeroPose(),
+        expression: 'neutral',
+        movement: 'idle',
+        transform: { ...DEFAULT_TRANSFORM },
+      }));
+    });
+  }, []);
+
   const handleStoryPlayToggle = useCallback(() => {
     unlockAudio();
     const steps = storyStepsRef.current;
@@ -1428,10 +1449,13 @@ export default function App() {
       storyStepIndex >= 0 && storyStepIndex < steps.length ? storyStepIndex : 0;
     storyRemainingMsRef.current = null;
     storyTweensRef.current = [];
+    if (startIdx === 0) {
+      resetStageForStoryStart();
+    }
     setStoryStepIndex(startIdx);
     executeStoryStep(startIdx);
     setIsStoryPlaying(true);
-  }, [isStoryPlaying, storyStepIndex, executeStoryStep, runStoryTween]);
+  }, [isStoryPlaying, storyStepIndex, executeStoryStep, runStoryTween, resetStageForStoryStart]);
 
   const handleStoryNextStep = useCallback(() => {
     const steps = storyStepsRef.current;
@@ -2506,7 +2530,10 @@ export default function App() {
           portrait ? 1920 : 1080
         );
         const hasVoice = Boolean(before.fullAudioDataUrl) ||
-          (source === 'story' && storyStepsRef.current.some((step) => step.action === 'talk' && step.audioDataUrl));
+          (source === 'story' && storyStepsRef.current.some((step) =>
+            (step.action === 'talk' && Boolean(step.audioDataUrl)) ||
+            (step.action === 'music' && bgmEnabledRef.current && step.musicMood !== 'mati')
+          ));
         const recorder = startVideoRecorder(canvas, hasVoice ? startAudioCapture() : undefined);
         const startTimer = window.setTimeout(() => {
           if (before.fullAudioDataUrl) {
@@ -2516,6 +2543,7 @@ export default function App() {
             });
           }
           if (source === 'story') {
+            resetStageForStoryStart();
             setStoryStepIndex(0);
             executeStoryStep(0);
             setIsStoryPlaying(true);
@@ -2542,7 +2570,7 @@ export default function App() {
         exportBusyRef.current = false;
       }
     },
-    [project, studioMode, playheadTime, cancelStoryTimers, executeStoryStep, notify]
+    [project, studioMode, playheadTime, cancelStoryTimers, executeStoryStep, resetStageForStoryStart, notify]
   );
 
   // Rekaman selesai saat pemutaran berhenti sendiri
@@ -3331,20 +3359,23 @@ export default function App() {
           onNewVideo={handleNewVideo}
           onStoryJumpToStep={handleStoryJumpToStep}
           onSyncStoryTimeline={(parsedSteps) => {
-            setProject((curr) => {
-              const actorMap: Record<string, string> = {};
-              for (const a of curr.actors ?? []) {
-                actorMap[a.characterId] = a.instanceId;
-              }
-              return {
-                ...curr,
-                timeline: buildTimelineFromStorySteps(
-                  parsedSteps,
-                  curr.timeline,
-                  actorMap
-                ),
-              };
-            });
+            setStoryStepIndex(-1);
+            setActivePropId(null);
+            setSelectedBoneId(null);
+            setCharacterSelected(false);
+            setProject((curr) => ({
+              ...curr,
+              actors: [],
+              activeActorId: undefined,
+              props: [],
+              speechText: '',
+              showSpeechBubble: false,
+              pose: createZeroPose(),
+              expression: 'neutral',
+              movement: 'idle',
+              transform: { ...DEFAULT_TRANSFORM },
+              timeline: buildTimelineFromStorySteps(parsedSteps, curr.timeline, {}),
+            }));
             notify(
               `Timeline berurutan disusun (${parsedSteps.length} adegan dengan transisi easing).`
             );

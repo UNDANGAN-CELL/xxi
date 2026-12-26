@@ -60,6 +60,7 @@ import {
   drawBackgroundScene,
   isLightBackground,
 } from './backgrounds';
+import { BackgroundAmbientController } from './ambientLayer';
 import {
   buildBuiltinPropContainer,
   getBuiltinPropMeta,
@@ -405,6 +406,7 @@ export class PixiPuppetStage {
   // Background & Stage layers
   private bgGraphics = new Graphics();
   private bgSpriteLayer = new Container();
+  private bgAmbient = new BackgroundAmbientController();
   private bgSprite: Sprite | null = null;
   private bgCustomTex: Texture | null = null;
   private lastBgKey = '';
@@ -688,6 +690,7 @@ export class PixiPuppetStage {
 
     this.cameraContainer.addChild(this.bgGraphics);
     this.cameraContainer.addChild(this.bgSpriteLayer);
+    this.cameraContainer.addChild(this.bgAmbient.container);
     this.cameraContainer.addChild(this.depthLightingGraphics);
     this.cameraContainer.addChild(this.propsShadowLayer);
     this.cameraContainer.addChild(this.propsBackLayer);
@@ -917,6 +920,7 @@ export class PixiPuppetStage {
     }
     this.propTextures.clear();
     this.clearExtraActorVisuals();
+    this.bgAmbient.destroy();
     if (this.bgCustomTex) {
       try {
         this.bgCustomTex.destroy(true);
@@ -1042,6 +1046,7 @@ export class PixiPuppetStage {
     this.bgSprite = null;
 
     drawBackgroundScene(this.bgGraphics, bg.preset);
+    this.bgAmbient.setPreset(bg.preset);
     this.draw25DAtmosphere();
     this.draw25DVignette();
   }
@@ -1050,14 +1055,26 @@ export class PixiPuppetStage {
     const g = this.depthLightingGraphics;
     g.clear();
     const preset = this.state.background.preset;
-    const isNight = preset === 'night' || preset === 'studio' || preset === 'kelir';
+    const isNight =
+      preset === 'night' ||
+      preset === 'studio' ||
+      preset === 'kelir' ||
+      preset === 'kuburan' ||
+      preset === 'angkringan' ||
+      preset === 'bioskop';
     const isIndoor =
       preset === 'dalam_rumah' ||
       preset === 'ruang_tamu' ||
       preset === 'room' ||
       preset === 'dapur' ||
       preset === 'kantor' ||
-      preset === 'kelas';
+      preset === 'kelas' ||
+      preset === 'kafe' ||
+      preset === 'rumah_sakit' ||
+      preset === 'kantor_polisi' ||
+      preset === 'mall' ||
+      preset === 'perpustakaan' ||
+      preset === 'bengkel';
 
     const hazeColor = isNight ? 0x1a2848 : preset === 'pantai' ? 0xdff5ff : isIndoor ? 0xfff3dc : 0xeef7ff;
     const keyLightColor = isNight ? 0x8fb8ff : isIndoor ? 0xfff0c8 : 0xfff6d2;
@@ -2813,6 +2830,8 @@ export class PixiPuppetStage {
       const emptyParallaxY = Math.max(-42, Math.min(42, -this.camY * 0.07));
       this.bgGraphics.position.set(emptyParallaxX, emptyParallaxY);
       this.bgSpriteLayer.position.set(emptyParallaxX * 0.65, emptyParallaxY * 0.65);
+      this.bgAmbient.container.position.set(emptyParallaxX * 0.8, emptyParallaxY * 0.8);
+      this.bgAmbient.update(dt, this.state.options.ambientAnimation !== false);
       this.updateProps25DShadows();
       this.drawOverlayControls(wbMap);
       this.updateSubtitleOverlay();
@@ -2834,6 +2853,8 @@ export class PixiPuppetStage {
     const parallaxY = Math.max(-42, Math.min(42, -this.camY * 0.07));
     this.bgGraphics.position.set(parallaxX, parallaxY);
     this.bgSpriteLayer.position.set(parallaxX * 0.65, parallaxY * 0.65);
+    this.bgAmbient.container.position.set(parallaxX * 0.8, parallaxY * 0.8);
+    this.bgAmbient.update(dt, this.state.options.ambientAnimation !== false);
 
     // Multi-layer 2.5D grounded contact shadow + subtle active ring when multiple characters are on stage
     const shadowScale = Math.max(

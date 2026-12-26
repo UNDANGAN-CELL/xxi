@@ -58,6 +58,38 @@ export const MOVEMENT_META: Array<{ id: MovementId; label: string }> = [
   { id: 'sneak', label: 'Mengendap' },
   { id: 'punch', label: 'Memukul' },
   { id: 'kick', label: 'Menendang' },
+  { id: 'crouch', label: 'Jongkok' },
+  { id: 'cross_leg', label: 'Bersila' },
+  { id: 'crawl', label: 'Merangkak' },
+  { id: 'lie_down', label: 'Rebahan' },
+  { id: 'dead', label: 'Mati / Pingsan' },
+  { id: 'slip', label: 'Terpeleset' },
+  { id: 'fly', label: 'Terbang' },
+  { id: 'float', label: 'Melayang' },
+  { id: 'swim', label: 'Berenang' },
+  { id: 'flip', label: 'Salto' },
+  { id: 'roll', label: 'Berguling' },
+  { id: 'prostrate', label: 'Sujud' },
+  { id: 'meditate', label: 'Bertapa' },
+  { id: 'salute', label: 'Hormat' },
+  { id: 'stance', label: 'Kuda-kuda' },
+  { id: 'row', label: 'Mendayung' },
+  { id: 'back_up', label: 'Mundur' },
+  { id: 'flee', label: 'Ngacir' },
+  { id: 'push', label: 'Dorong' },
+  { id: 'pull', label: 'Tarik' },
+  { id: 'scratch_head', label: 'Garuk kepala' },
+  { id: 'cover_face', label: 'Tutup muka' },
+  { id: 'hold_belly', label: 'Pegang perut' },
+  { id: 'flex', label: 'Pamer otot' },
+  { id: 'raise_hand', label: 'Angkat tangan' },
+  { id: 'hands_hips', label: 'Tangan pinggang' },
+  { id: 'hip_sway', label: 'Goyang pinggul' },
+  { id: 'sad_sit', label: 'Duduk sedih' },
+  { id: 'panic_run', label: 'Lari panik' },
+  { id: 'scream_up', label: 'Teriak ke atas' },
+  { id: 'yawn', label: 'Menguap' },
+  { id: 'peek', label: 'Mengintip' },
 ];
 
 /**
@@ -329,6 +361,299 @@ export function evaluateMovement(
     pose.rightShin = strike * 32;
     pose.leftUpperArm = 35; pose.rightUpperArm = -35;
     rootOffsetX = -strike * 4;
+  } else if (movement === 'crouch') {
+    const bob = Math.sin(phaseTime * 2.4) * 2.5;
+    pose.body = 18;
+    pose.head = -14 + bob * 0.6;
+    pose.leftThigh = -64; pose.rightThigh = -64;
+    pose.leftShin = 108; pose.rightShin = 108;
+    pose.leftFoot = -36; pose.rightFoot = -36;
+    pose.leftUpperArm = -22; pose.rightUpperArm = 22;
+    pose.leftForearm = -42; pose.rightForearm = 42;
+    rootOffsetY = 48 + bob;
+    squashX = 1.07; squashY = 0.94;
+  } else if (movement === 'cross_leg') {
+    const breath = Math.sin(phaseTime * 2) * 2;
+    pose.body = breath * 0.6;
+    pose.head = -breath * 0.8;
+    pose.leftThigh = -88; pose.rightThigh = 88;
+    pose.leftShin = 122; pose.rightShin = -122;
+    pose.leftUpperArm = 28; pose.rightUpperArm = -28;
+    pose.leftForearm = -48; pose.rightForearm = 48;
+    rootOffsetY = 58 + breath * 0.6;
+  } else if (movement === 'crawl') {
+    const w = phaseTime * 4.2;
+    const s = Math.sin(w);
+    pose.body = 68;
+    pose.head = -48 + Math.sin(w * 2) * 5;
+    pose.leftUpperArm = -70 + s * 28; pose.leftForearm = -30;
+    pose.rightUpperArm = -70 - s * 28; pose.rightForearm = -30;
+    pose.leftThigh = -68 - s * 24; pose.leftShin = 98;
+    pose.rightThigh = -68 + s * 24; pose.rightShin = 98;
+    rootOffsetY = 64 + Math.abs(s) * 4;
+    rootTiltDeg = 12;
+  } else if (movement === 'lie_down') {
+    const breath = Math.sin(phaseTime * 1.8) * 2;
+    rootTiltDeg = -84;
+    rootOffsetY = 104 + breath;
+    pose.head = 8 + breath;
+    pose.leftUpperArm = 18; pose.rightUpperArm = -18;
+    pose.leftForearm = -16; pose.rightForearm = 16;
+    pose.leftThigh = -8; pose.rightThigh = 8;
+    pose.leftShin = 18; pose.rightShin = -6;
+  } else if (movement === 'dead') {
+    // Terbaring kaku komedi (mati / pingsan total)
+    rootTiltDeg = 90;
+    rootOffsetY = 112;
+    pose.body = 0;
+    pose.head = 14;
+    pose.leftUpperArm = 35; pose.rightUpperArm = -35;
+    pose.leftForearm = 12; pose.rightForearm = -12;
+    pose.leftThigh = -6; pose.rightThigh = 12;
+    pose.leftShin = 0; pose.rightShin = 0;
+  } else if (movement === 'slip') {
+    const t = (phaseTime * 0.9) % 1;
+    const arc = Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5);
+    rootTiltDeg = -arc * 86;
+    rootOffsetY = -Math.sin(Math.min(1, t * 2) * Math.PI) * 58 + arc * 102;
+    pose.leftUpperArm = -135 * arc; pose.rightUpperArm = 135 * arc;
+    pose.leftThigh = -68 * arc; pose.rightThigh = -42 * arc;
+    pose.leftShin = 20; pose.rightShin = 35;
+  } else if (movement === 'fly') {
+    const flap = Math.sin(phaseTime * 3.8);
+    rootTiltDeg = 18;
+    rootOffsetY = -92 + Math.sin(phaseTime * 2.8) * 22;
+    pose.body = 8;
+    pose.head = -18;
+    pose.leftUpperArm = -148 + flap * 10; pose.leftForearm = -8;
+    pose.rightUpperArm = 14; pose.rightForearm = 24;
+    pose.leftThigh = 18; pose.rightThigh = 28;
+    pose.leftShin = 16; pose.rightShin = 24;
+    squashX = 0.96; squashY = 1.04;
+  } else if (movement === 'float') {
+    const bob = Math.sin(phaseTime * 2.2);
+    rootOffsetY = -66 + bob * 18;
+    rootTiltDeg = Math.sin(phaseTime * 1.4) * 5;
+    pose.body = Math.sin(phaseTime * 1.5) * 4;
+    pose.head = -6 + bob * 4;
+    pose.leftUpperArm = 36 + bob * 10; pose.rightUpperArm = -36 - bob * 10;
+    pose.leftForearm = -18; pose.rightForearm = 18;
+    pose.leftThigh = -12 + bob * 6; pose.rightThigh = 12 - bob * 6;
+    pose.leftShin = 22; pose.rightShin = 22;
+  } else if (movement === 'swim') {
+    const s = phaseTime * 4.6;
+    rootTiltDeg = 68;
+    rootOffsetY = -12 + Math.sin(s * 0.5) * 14;
+    pose.head = -44;
+    pose.leftUpperArm = -110 + Math.sin(s) * 58;
+    pose.rightUpperArm = -110 - Math.sin(s) * 58;
+    pose.leftForearm = -24 + Math.cos(s) * 28;
+    pose.rightForearm = 24 - Math.cos(s) * 28;
+    pose.leftThigh = Math.sin(s * 2) * 18;
+    pose.rightThigh = -Math.sin(s * 2) * 18;
+    pose.leftShin = 16; pose.rightShin = 16;
+  } else if (movement === 'flip') {
+    const cycle = (phaseTime * 0.95) % 1;
+    const air = Math.sin(cycle * Math.PI);
+    rootOffsetY = -air * 135;
+    rootTiltDeg = cycle * 360;
+    pose.leftUpperArm = -110; pose.rightUpperArm = 110;
+    pose.leftThigh = -58 * air; pose.rightThigh = -58 * air;
+    pose.leftShin = 88 * air; pose.rightShin = 88 * air;
+  } else if (movement === 'roll') {
+    const cycle = (phaseTime * 1.1) % 1;
+    rootOffsetX = Math.sin(phaseTime * 1.8) * 54;
+    rootOffsetY = 58 - Math.abs(Math.sin(cycle * Math.PI * 2)) * 18;
+    rootTiltDeg = cycle * 360;
+    pose.body = 24; pose.head = 20;
+    pose.leftThigh = -75; pose.rightThigh = -75;
+    pose.leftShin = 105; pose.rightShin = 105;
+    pose.leftUpperArm = -45; pose.rightUpperArm = 45;
+  } else if (movement === 'prostrate') {
+    const breath = Math.sin(phaseTime * 1.8) * 1.8;
+    pose.body = 76;
+    pose.head = 32 + breath;
+    pose.leftThigh = -78; pose.rightThigh = -78;
+    pose.leftShin = 122; pose.rightShin = 122;
+    pose.leftUpperArm = -78; pose.rightUpperArm = 78;
+    pose.leftForearm = -36; pose.rightForearm = 36;
+    rootOffsetY = 66 + breath * 0.4;
+  } else if (movement === 'meditate') {
+    const lev = Math.sin(phaseTime * 1.8);
+    pose.body = 0; pose.head = -2 + lev * 1.5;
+    pose.leftThigh = -90; pose.rightThigh = 90;
+    pose.leftShin = 124; pose.rightShin = -124;
+    pose.leftUpperArm = 36; pose.rightUpperArm = -36;
+    pose.leftForearm = -56; pose.rightForearm = 56;
+    pose.leftHand = -22; pose.rightHand = 22;
+    rootOffsetY = 44 - Math.max(0, lev) * 18;
+  } else if (movement === 'salute') {
+    const steady = Math.sin(phaseTime * 2) * 1.5;
+    pose.body = -2;
+    pose.head = -3 + steady;
+    pose.rightUpperArm = -108;
+    pose.rightForearm = -108;
+    pose.rightHand = -16;
+    pose.leftUpperArm = 6; pose.leftForearm = -4;
+  } else if (movement === 'stance') {
+    const pulse = Math.sin(phaseTime * 3.5);
+    pose.body = 10 + pulse * 2;
+    pose.head = -8;
+    pose.leftThigh = -34; pose.leftShin = 42;
+    pose.rightThigh = 28; pose.rightShin = 18;
+    pose.leftUpperArm = -62; pose.leftForearm = -78 + pulse * 6;
+    pose.rightUpperArm = -42; pose.rightForearm = -86 - pulse * 6;
+    rootOffsetY = 18 + Math.abs(pulse) * 3;
+  } else if (movement === 'row') {
+    const r = Math.sin(phaseTime * 3.8);
+    pose.body = r * 18;
+    pose.head = -r * 8;
+    pose.leftUpperArm = -65 + r * 35; pose.leftForearm = -30 - r * 20;
+    pose.rightUpperArm = -65 + r * 35; pose.rightForearm = -30 - r * 20;
+    pose.leftThigh = -72; pose.rightThigh = -72;
+    pose.leftShin = 88; pose.rightShin = 88;
+    rootOffsetY = 26;
+  } else if (movement === 'back_up') {
+    const s = Math.sin(phaseTime * 4.5);
+    pose.body = -8;
+    pose.head = 4;
+    pose.leftThigh = -s * 22; pose.rightThigh = s * 22;
+    pose.leftShin = Math.max(0, s) * 24; pose.rightShin = Math.max(0, -s) * 24;
+    pose.leftUpperArm = -42 + s * 8; pose.rightUpperArm = 42 - s * 8;
+    pose.leftForearm = -42; pose.rightForearm = 42;
+    rootOffsetX = -Math.abs(s) * 6;
+    rootOffsetY = -Math.abs(s) * 4;
+  } else if (movement === 'flee') {
+    const w = phaseTime * 13.5;
+    const s = Math.sin(w);
+    pose.body = 16;
+    pose.head = -12 + Math.sin(w * 2) * 5;
+    pose.leftThigh = s * 56; pose.rightThigh = -s * 56;
+    pose.leftShin = Math.max(0, -Math.cos(w)) * 68; pose.rightShin = Math.max(0, Math.cos(w)) * 68;
+    pose.leftUpperArm = -132 + Math.sin(w * 1.4) * 22;
+    pose.rightUpperArm = 132 - Math.sin(w * 1.4) * 22;
+    pose.leftForearm = -24; pose.rightForearm = 24;
+    rootOffsetY = -Math.abs(s) * 26 - 8;
+    rootTiltDeg = 8;
+  } else if (movement === 'push') {
+    const p = Math.sin(phaseTime * 3.8);
+    pose.body = 24 + p * 6;
+    pose.head = -14;
+    pose.leftUpperArm = -88 - p * 14; pose.rightUpperArm = -88 - p * 14;
+    pose.leftForearm = -18 + p * 12; pose.rightForearm = -18 + p * 12;
+    pose.leftThigh = -26; pose.rightThigh = 28;
+    pose.leftShin = 24; pose.rightShin = 8;
+    rootOffsetX = p * 10;
+  } else if (movement === 'pull') {
+    const p = Math.sin(phaseTime * 3.8);
+    pose.body = -20 + p * 8;
+    pose.head = 10;
+    pose.leftUpperArm = -78 + p * 24; pose.rightUpperArm = -78 + p * 24;
+    pose.leftForearm = -42 - p * 22; pose.rightForearm = -42 - p * 22;
+    pose.leftThigh = -24; pose.rightThigh = 30;
+    pose.leftShin = 26; pose.rightShin = 16;
+    rootOffsetX = -p * 10;
+  } else if (movement === 'scratch_head') {
+    const s = Math.sin(phaseTime * 9.5);
+    pose.head = -10 + s * 3;
+    pose.body = 4;
+    pose.rightUpperArm = -118;
+    pose.rightForearm = -92 + s * 14;
+    pose.rightHand = s * 18;
+    pose.leftUpperArm = 16; pose.leftForearm = -18;
+  } else if (movement === 'cover_face') {
+    const sob = Math.sin(phaseTime * 6.5);
+    pose.body = 10 + sob * 2;
+    pose.head = 14 + sob * 3;
+    pose.leftUpperArm = -108; pose.leftForearm = -82 + sob * 4;
+    pose.rightUpperArm = 108; pose.rightForearm = 82 - sob * 4;
+  } else if (movement === 'hold_belly') {
+    const throb = Math.sin(phaseTime * 4.2);
+    pose.body = 16 + throb * 4;
+    pose.head = 12 + throb * 3;
+    pose.leftUpperArm = -42; pose.leftForearm = -74;
+    pose.rightUpperArm = 42; pose.rightForearm = 74;
+    rootOffsetY = 8 + Math.abs(throb) * 3;
+  } else if (movement === 'flex') {
+    const pump = Math.sin(phaseTime * 4.2);
+    pose.body = -6 - pump * 2;
+    pose.head = -4;
+    pose.leftUpperArm = -96 + pump * 6; pose.leftForearm = -92 + pump * 8;
+    pose.rightUpperArm = 96 - pump * 6; pose.rightForearm = 92 - pump * 8;
+    pose.leftThigh = -10; pose.rightThigh = 10;
+    squashX = 1.04 + pump * 0.025; squashY = 0.98;
+  } else if (movement === 'raise_hand') {
+    const sway = Math.sin(phaseTime * 3.2);
+    pose.body = -3;
+    pose.head = -4 + sway * 2;
+    pose.rightUpperArm = -152 + sway * 5;
+    pose.rightForearm = -10 + sway * 4;
+    pose.rightHand = sway * 8;
+    pose.leftUpperArm = 8; pose.leftForearm = -12;
+  } else if (movement === 'hands_hips') {
+    const sway = Math.sin(phaseTime * 2.2);
+    pose.body = sway * 3;
+    pose.head = -sway * 3;
+    pose.leftUpperArm = 46; pose.leftForearm = -98;
+    pose.rightUpperArm = -46; pose.rightForearm = 98;
+    pose.leftThigh = -8; pose.rightThigh = 8;
+  } else if (movement === 'hip_sway') {
+    const w = phaseTime * 5.6;
+    const s = Math.sin(w);
+    rootOffsetX = s * 16;
+    rootTiltDeg = s * 6;
+    pose.body = -s * 10;
+    pose.head = s * 12;
+    pose.leftUpperArm = 42; pose.leftForearm = -82;
+    pose.rightUpperArm = -42; pose.rightForearm = 82;
+    pose.leftThigh = -s * 12; pose.rightThigh = -s * 12;
+    rootOffsetY = -Math.abs(Math.cos(w)) * 6;
+  } else if (movement === 'sad_sit') {
+    const sigh = Math.sin(phaseTime * 1.8);
+    pose.body = 28 + sigh * 3;
+    pose.head = 32 + sigh * 4;
+    pose.leftThigh = -82; pose.rightThigh = -82;
+    pose.leftShin = 112; pose.rightShin = 112;
+    pose.leftUpperArm = -22; pose.leftForearm = -66;
+    pose.rightUpperArm = 22; pose.rightForearm = 66;
+    rootOffsetY = 48 + sigh * 2;
+  } else if (movement === 'panic_run') {
+    const w = phaseTime * 14.5;
+    const s = Math.sin(w);
+    pose.body = -8 + s * 6;
+    pose.head = s * 12;
+    pose.leftThigh = s * 54; pose.rightThigh = -s * 54;
+    pose.leftShin = Math.max(0, -Math.cos(w)) * 64; pose.rightShin = Math.max(0, Math.cos(w)) * 64;
+    pose.leftUpperArm = -148 + Math.cos(w * 1.3) * 28;
+    pose.rightUpperArm = 148 - Math.cos(w * 1.3) * 28;
+    rootOffsetX = Math.sin(phaseTime * 3.5) * 14;
+    rootOffsetY = -Math.abs(s) * 24 - 6;
+  } else if (movement === 'scream_up') {
+    const shake = Math.sin(phaseTime * 16);
+    pose.body = -16 + shake * 2;
+    pose.head = -34 + shake * 4;
+    pose.leftUpperArm = -142 + shake * 6;
+    pose.rightUpperArm = 142 - shake * 6;
+    pose.leftForearm = -18; pose.rightForearm = 18;
+    rootOffsetY = -6 + Math.abs(shake) * 2;
+  } else if (movement === 'yawn') {
+    const y = (1 - Math.cos(phaseTime * 1.9)) / 2;
+    pose.body = -10 * y;
+    pose.head = -18 * y;
+    pose.leftUpperArm = -132 * y; pose.leftForearm = -22 * y;
+    pose.rightUpperArm = 132 * y; pose.rightForearm = 22 * y;
+    squashY = 1 + y * 0.045; squashX = 1 - y * 0.03;
+  } else if (movement === 'peek') {
+    const s = Math.sin(phaseTime * 2.3);
+    rootOffsetX = s * 22;
+    rootTiltDeg = s * 10;
+    pose.body = 14;
+    pose.head = -12 + s * 8;
+    pose.leftUpperArm = -24; pose.leftForearm = -64;
+    pose.rightUpperArm = 24; pose.rightForearm = 64;
+    pose.leftThigh = -26; pose.rightThigh = -26;
+    pose.leftShin = 42; pose.rightShin = 42;
+    rootOffsetY = 16;
   }
 
   return {

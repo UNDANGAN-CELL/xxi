@@ -161,6 +161,134 @@ export const BACKGROUND_PRESETS: BackgroundPresetMeta[] = [
     baseColor: 0x2d5c3b,
     lightGrid: false,
   },
+  {
+    id: 'gunung',
+    label: 'Puncak Gunung',
+    category: 'alam',
+    preview:
+      'linear-gradient(180deg, #4B9AE0 0%, #BFE4FA 48%, #547A9A 48%, #3F6380 68%, #6FA856 68%, #4F803B 100%)',
+    baseColor: 0x4b9ae0,
+    lightGrid: true,
+  },
+  {
+    id: 'sungai',
+    label: 'Sungai & Jembatan',
+    category: 'alam',
+    preview:
+      'linear-gradient(180deg, #6BC0F2 0%, #D2EEFF 46%, #5CA64A 46%, #3498C8 62%, #2980B0 78%, #8F7652 78%, #6F593A 100%)',
+    baseColor: 0x6bc0f2,
+    lightGrid: true,
+  },
+  {
+    id: 'kuburan',
+    label: 'Kuburan Horor Lucu',
+    category: 'alam',
+    preview:
+      'linear-gradient(180deg, #17182E 0%, #2C2E4F 52%, #213026 52%, #19241D 76%, #131B16 76%, #0D120E 100%)',
+    baseColor: 0x17182e,
+    lightGrid: false,
+  },
+
+  // Tambahan Rumah & Kota
+  {
+    id: 'masjid',
+    label: 'Masjid & Halaman',
+    category: 'rumah',
+    preview:
+      'linear-gradient(180deg, #6CBDF2 0%, #D2EEFF 46%, #2F8F63 46%, #2F8F63 58%, #F4EFE4 58%, #E6DEC8 75%, #C9D0CE 75%, #A7B0AE 100%)',
+    baseColor: 0x6cbdf2,
+    lightGrid: true,
+  },
+  {
+    id: 'kafe',
+    label: 'Kafe / Warkop',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #3C2F28 0%, #6E5039 48%, #B5875A 48%, #8A603B 74%, #4A3528 74%, #33241B 100%)',
+    baseColor: 0x3c2f28,
+    lightGrid: false,
+  },
+  {
+    id: 'angkringan',
+    label: 'Angkringan Malam',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #12172E 0%, #232A4A 48%, #D98A3A 48%, #63442C 66%, #2B2A2D 66%, #1E1E21 100%)',
+    baseColor: 0x12172e,
+    lightGrid: false,
+  },
+  {
+    id: 'rumah_sakit',
+    label: 'Rumah Sakit',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #ECF4F7 0%, #D3E6EC 58%, #7FB3B5 58%, #7FB3B5 74%, #E3EAEC 74%, #C7D2D6 100%)',
+    baseColor: 0xecf4f7,
+    lightGrid: true,
+  },
+  {
+    id: 'kantor_polisi',
+    label: 'Kantor Polisi',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #D8DFE8 0%, #C2CCD8 56%, #405570 56%, #405570 74%, #9AA3AE 74%, #7E8791 100%)',
+    baseColor: 0xd8dfe8,
+    lightGrid: true,
+  },
+  {
+    id: 'stasiun',
+    label: 'Stasiun / Terminal',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #6BB5EC 0%, #CBE8FF 42%, #D49C4B 42%, #BFC5CE 58%, #7D8591 74%, #5A626D 100%)',
+    baseColor: 0x6bb5ec,
+    lightGrid: true,
+  },
+  {
+    id: 'mall',
+    label: 'Mall / Toko',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #F5EFE6 0%, #E8DDD0 52%, #E3B368 52%, #D6DEE8 74%, #EDE8E1 74%, #D2CBC0 100%)',
+    baseColor: 0xf5efe6,
+    lightGrid: true,
+  },
+  {
+    id: 'perpustakaan',
+    label: 'Perpustakaan',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #EFE2CE 0%, #8C5C3B 26%, #6B4228 74%, #A88059 74%, #82613F 100%)',
+    baseColor: 0xefe2ce,
+    lightGrid: true,
+  },
+  {
+    id: 'lapangan',
+    label: 'Lapangan Bola',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #5EB7F2 0%, #C4E8FF 52%, #48A842 52%, #3E9639 74%, #53B54B 74%, #3D8F37 100%)',
+    baseColor: 0x5eb7f2,
+    lightGrid: true,
+  },
+  {
+    id: 'bioskop',
+    label: 'Bioskop',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #1E1324 0%, #3A1D3D 52%, #8F2536 52%, #6E1B28 74%, #2B171D 74%, #1A0E12 100%)',
+    baseColor: 0x1e1324,
+    lightGrid: false,
+  },
+  {
+    id: 'bengkel',
+    label: 'Bengkel',
+    category: 'kota',
+    preview:
+      'linear-gradient(180deg, #C7CDD4 0%, #A9B1BA 48%, #D96B38 48%, #8F969E 74%, #5D6268 74%, #45494E 100%)',
+    baseColor: 0xc7cdd4,
+    lightGrid: true,
+  },
 
   // Klasik
   {
@@ -876,6 +1004,331 @@ export function drawBackgroundScene(g: Graphics, preset: BackgroundPresetId): vo
       g.ellipse(-380, FLOOR_Y + 8, 660, 115).fill(0x1c2840);
       g.ellipse(420, FLOOR_Y + 14, 720, 128).fill(0x141d30);
       g.rect(LEFT, FLOOR_Y - 4, WIDTH, FLOOR_HEIGHT).fill(0x111827);
+      break;
+    }
+
+    case 'gunung': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x4b9ae0);
+      g.rect(LEFT, -60, WIDTH, 260).fill(0x9ed4f7);
+      g.circle(-310, -250, 44).fill(0xfff1b8);
+      drawCloud(g, -120, -220, 1.15);
+      drawCloud(g, 260, -180, 1.0);
+      // Pegunungan berlapis dengan puncak salju/kabut
+      g.poly([-580, 160, -220, -170, 140, 160]).fill(0x527a9a);
+      g.poly([-280, -108, -220, -170, -160, -108]).fill(0xebf4fa);
+      g.poly([-80, 170, 240, -210, 560, 170]).fill(0x426685);
+      g.poly([175, -135, 240, -210, 305, -135]).fill(0xf2f7fc);
+      g.poly([-380, 192, -40, -30, 310, 192]).fill(0x5d8d59);
+      // Pohon cemara
+      for (const tx of [-380, -290, 310, 395]) {
+        g.rect(tx - 6, 128, 12, 66).fill(0x5c3f28);
+        g.poly([tx - 38, 134, tx, 40, tx + 38, 134]).fill(0x2e6440);
+        g.poly([tx - 30, 96, tx, 12, tx + 30, 96]).fill(0x3a7a4f);
+      }
+      // Padang rumput & batu puncak
+      g.rect(LEFT, FLOOR_Y - 10, WIDTH, FLOOR_HEIGHT).fill(0x68a34f);
+      g.rect(LEFT, FLOOR_Y + 46, WIDTH, FLOOR_HEIGHT).fill(0x4f803b);
+      g.ellipse(-180, FLOOR_Y + 4, 48, 20).fill(0x889199);
+      g.ellipse(230, FLOOR_Y + 8, 62, 24).fill(0x7c858c);
+      break;
+    }
+
+    case 'sungai': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x6bc0f2);
+      g.rect(LEFT, -40, WIDTH, 230).fill(0xd0eeff);
+      drawCloud(g, -280, -220, 1.0);
+      drawCloud(g, 240, -240, 1.15);
+      // Bukit hijau & pohon di seberang
+      g.ellipse(-280, 48, 360, 125).fill(0x6aa854);
+      g.ellipse(300, 56, 380, 130).fill(0x5c9648);
+      drawTree(g, -350, 90, 0.9);
+      drawTree(g, 330, 95, 0.95);
+      // Air sungai biru jernih
+      g.rect(LEFT, 72, WIDTH, 118).fill(0x2f94c4);
+      g.rect(LEFT, 108, WIDTH, 80).fill(0x40a9d9);
+      // Jembatan kayu melengkung di tengah
+      g.roundRect(-240, 68, 480, 26, 8).fill(0x8b5a34);
+      g.rect(-230, 42, 12, 34).fill(0x6e4425);
+      g.rect(218, 42, 12, 34).fill(0x6e4425);
+      g.rect(-230, 42, 460, 8).fill(0x7c4e2d);
+      // Tepian tanah & rumput tempat berdiri
+      g.rect(LEFT, FLOOR_Y - 18, WIDTH, FLOOR_HEIGHT).fill(0x73a84f);
+      g.rect(LEFT, FLOOR_Y + 26, WIDTH, FLOOR_HEIGHT).fill(0x9a7b52);
+      break;
+    }
+
+    case 'kuburan': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT + FLOOR_HEIGHT).fill(0x16172d);
+      g.circle(0, -110, 480).fill({ color: 0x26284a, alpha: 0.6 });
+      // Bulan purnama besar pucat
+      g.circle(260, -210, 64).fill({ color: 0xe6e8b8, alpha: 0.25 });
+      g.circle(260, -210, 48).fill(0xf3f1c7);
+      // Pohon tua tanpa daun
+      g.rect(-380, -120, 26, 315).fill(0x1f1d24);
+      g.poly([-367, -20, -440, -90, -425, -98, -365, -42]).fill(0x1f1d24);
+      g.poly([-362, 10, -290, -70, -280, -60, -356, 24]).fill(0x1f1d24);
+      // Bukit & pagar besi
+      g.ellipse(-240, 148, 340, 74).fill(0x1e2c22);
+      g.ellipse(260, 152, 360, 78).fill(0x18241b);
+      for (let fx = -420; fx <= 420; fx += 44) {
+        g.rect(fx, 92, 6, 98).fill(0x282b33);
+      }
+      g.rect(-420, 114, 846, 6).fill(0x282b33);
+      // Batu nisan kartun lucu (miring-miring sedikit)
+      for (const nx of [-240, -90, 120, 280]) {
+        g.roundRect(nx - 22, 126, 44, 62, 18).fill(0x7c828c).stroke({ color: 0x3b4048, width: 2 });
+        g.rect(nx - 10, 148, 20, 4).fill(0x4c525c);
+      }
+      // Tanah kuburan & kabut tipis
+      g.rect(LEFT, FLOOR_Y - 12, WIDTH, FLOOR_HEIGHT).fill(0x1a261d);
+      g.ellipse(0, FLOOR_Y - 10, 520, 28).fill({ color: 0x9aa8a0, alpha: 0.14 });
+      break;
+    }
+
+    case 'masjid': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x6cbdf2);
+      g.rect(LEFT, -40, WIDTH, 230).fill(0xd0eeff);
+      drawCloud(g, -300, -220, 1.0);
+      drawCloud(g, 290, -200, 1.05);
+      // Bangunan masjid & kubah hijau zamrud
+      g.rect(-280, -40, 560, 232).fill(0xf4efe4).stroke({ color: 0xc9c0ae, width: 2 });
+      // Kubah utama
+      g.circle(0, -45, 110).fill(0x2b8a5f);
+      g.rect(-118, -50, 236, 18).fill(0xd9a73e);
+      g.rect(-3, -182, 6, 30).fill(0xd9a73e);
+      g.circle(0, -188, 9).fill(0xe8bd58);
+      // Menara kiri kanan
+      for (const mx of [-315, 275]) {
+        g.rect(mx, -150, 40, 342).fill(0xefe9db);
+        g.poly([mx - 6, -150, mx + 20, -200, mx + 46, -150]).fill(0x2b8a5f);
+        g.roundRect(mx + 11, -110, 18, 34, 9).fill(0x2f6c53);
+      }
+      // Pintu lengkung utama
+      g.roundRect(-64, 42, 128, 150, 64).fill(0x255e45);
+      g.roundRect(-50, 56, 100, 136, 50).fill(0x1b4734);
+      // Jendela samping
+      for (const jx of [-210, 146]) {
+        g.roundRect(jx, 60, 64, 92, 32).fill(0x419675);
+      }
+      // Halaman keramik bersih
+      g.rect(LEFT, FLOOR_Y - 4, WIDTH, FLOOR_HEIGHT).fill(0xcbd2cf);
+      g.rect(LEFT, FLOOR_Y + 42, WIDTH, FLOOR_HEIGHT).fill(0xaab3b0);
+      break;
+    }
+
+    case 'kafe': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x3a2c24);
+      // Dinding kayu hangat & papan menu
+      g.rect(LEFT, -80, WIDTH, 275).fill(0x6e5039);
+      g.rect(-360, -220, 220, 140).fill(0x222624).stroke({ color: 0xb5875a, width: 6 });
+      g.rect(-330, -188, 120, 6).fill(0xf0e8d5);
+      g.rect(-330, -162, 150, 6).fill(0xd9c29a);
+      g.rect(-330, -136, 100, 6).fill(0xf0e8d5);
+      // Jendela besar ke jalan sore
+      g.rect(80, -210, 280, 180).fill(0xe9c496).stroke({ color: 0x453123, width: 10 });
+      g.rect(216, -210, 8, 180).fill(0x453123);
+      // Lampu gantung hangat
+      for (const lx of [-180, 20, 220]) {
+        g.rect(lx - 2, -320, 4, 90).fill(0x1f1915);
+        g.circle(lx, -220, 22).fill({ color: 0xffcf70, alpha: 0.28 });
+        g.poly([lx - 24, -220, lx + 24, -220, lx + 12, -238, lx - 12, -238]).fill(0x26201c);
+      }
+      // Meja kasir / bar kopi
+      g.rect(-420, 92, 840, 102).fill(0x8c603a).stroke({ color: 0x523620, width: 4 });
+      g.rect(-420, 82, 840, 14).fill(0xc99c6b);
+      // Lantai kayu gelap
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0x473326);
+      g.rect(LEFT, FLOOR_Y + 48, WIDTH, FLOOR_HEIGHT).fill(0x33241b);
+      break;
+    }
+
+    case 'angkringan': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x12172e);
+      for (let i = 0; i < 36; i++) {
+        g.circle(-1000 + ((i * 217) % 2000), -420 + ((i * 73) % 300), i % 3 === 0 ? 2.4 : 1.5).fill({ color: 0xfcf6dc, alpha: 0.72 });
+      }
+      // Siluet ruko belakang
+      g.rect(-520, -40, 240, 232).fill(0x1e243d);
+      g.rect(280, -70, 260, 262).fill(0x1b2038);
+      // Tenda terpal oranye angkringan + cahaya hangat
+      g.circle(0, 20, 320).fill({ color: 0xffb347, alpha: 0.16 });
+      g.poly([-340, -10, 340, -10, 380, -90, -380, -90]).fill(0xd96e2b);
+      g.rect(-320, -10, 12, 202).fill(0x6e4a2e);
+      g.rect(308, -10, 12, 202).fill(0x6e4a2e);
+      // Lampu bohlam gantung
+      g.rect(-2, -10, 4, 42).fill(0x222);
+      g.circle(0, 38, 18).fill({ color: 0xffe082, alpha: 0.45 });
+      g.circle(0, 38, 8).fill(0xfff5cc);
+      // Gerobak kayu angkringan sederhana
+      g.rect(-190, 96, 380, 96).fill(0x7d4e2a).stroke({ color: 0x4f3018, width: 3 });
+      g.rect(-198, 86, 396, 12).fill(0xaa7444);
+      // Aspal malam
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0x2b2c32);
+      g.rect(LEFT, FLOOR_Y + 46, WIDTH, FLOOR_HEIGHT).fill(0x1d1e22);
+      break;
+    }
+
+    case 'rumah_sakit': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0xecf4f7);
+      // Garis dinding bawah hijau toska bersih
+      g.rect(LEFT, 54, WIDTH, 140).fill(0x88babc);
+      g.rect(LEFT, 46, WIDTH, 10).fill(0x6ca1a4);
+      // Pintu ganda & palang merah medis
+      g.rect(-110, -24, 220, 216).fill(0xdce8eb).stroke({ color: 0x9fb8bd, width: 6 });
+      g.rect(-3, -24, 6, 216).fill(0x9fb8bd);
+      g.circle(0, -110, 36).fill(0xffffff).stroke({ color: 0xd94b4b, width: 4 });
+      g.rect(-8, -130, 16, 40).fill(0xd94b4b);
+      g.rect(-20, -118, 40, 16).fill(0xd94b4b);
+      // Jendela besar terang kiri & papan info kanan
+      g.rect(-390, -120, 190, 130).fill(0xb9e3f5).stroke({ color: 0xffffff, width: 8 });
+      g.rect(200, -110, 180, 110).fill(0xf7fafb).stroke({ color: 0x6ca1a4, width: 4 });
+      // Lantai keramik mengilap
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0xe4ebed);
+      g.rect(LEFT, FLOOR_Y + 50, WIDTH, FLOOR_HEIGHT).fill(0xcad5d9);
+      break;
+    }
+
+    case 'kantor_polisi': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0xd8dfe8);
+      g.rect(LEFT, 46, WIDTH, 148).fill(0x415670);
+      // Papan nama & lambang perisai
+      g.roundRect(-190, -195, 380, 62, 8).fill(0x28384c).stroke({ color: 0xe5a035, width: 4 });
+      g.poly([0, -184, 18, -172, 14, -148, 0, -142, -14, -148, -18, -172]).fill(0xe5a035);
+      // Pintu & kaca berteralis
+      g.rect(-340, -100, 160, 110).fill(0x9fc2e0).stroke({ color: 0x28384c, width: 6 });
+      for (let gx = -320; gx <= -200; gx += 30) {
+        g.rect(gx, -100, 4, 110).fill(0x28384c);
+      }
+      g.rect(180, -100, 170, 110).fill(0xf1e8cf).stroke({ color: 0x8b6e4e, width: 6 });
+      // Lantai kantor abu rapi
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0xa2abb5);
+      g.rect(LEFT, FLOOR_Y + 46, WIDTH, FLOOR_HEIGHT).fill(0x828b96);
+      break;
+    }
+
+    case 'stasiun': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x6bb5ec);
+      g.rect(LEFT, -30, WIDTH, 222).fill(0xcde8ff);
+      drawCloud(g, -280, -210, 1.0);
+      // Atap peron melengkung
+      g.rect(LEFT, -140, WIDTH, 26).fill(0x3a4a5e);
+      g.rect(LEFT, -116, WIDTH, 14).fill(0xd99b3d);
+      for (const px of [-360, 0, 360]) {
+        g.rect(px - 10, -116, 20, 308).fill(0x566475);
+      }
+      // Siluet gerbong kereta di belakang
+      g.roundRect(-300, 10, 600, 140, 14).fill(0xeef2f6).stroke({ color: 0x9aa4b2, width: 3 });
+      g.rect(-300, 88, 600, 22).fill(0xd9603b);
+      for (let wx = -260; wx <= 210; wx += 95) {
+        g.roundRect(wx, 32, 66, 44, 6).fill(0x5a8db8);
+      }
+      // Peron & garis kuning aman
+      g.rect(LEFT, FLOOR_Y - 12, WIDTH, FLOOR_HEIGHT).fill(0x8d959e);
+      g.rect(LEFT, FLOOR_Y - 12, WIDTH, 10).fill(0xe5c135);
+      g.rect(LEFT, FLOOR_Y + 48, WIDTH, FLOOR_HEIGHT).fill(0x666e78);
+      break;
+    }
+
+    case 'mall': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0xf5efe6);
+      // Langit-langit atrium kaca
+      g.rect(LEFT, -280, WIDTH, 100).fill(0xd4ecfa);
+      g.rect(-300, -180, 600, 16).fill(0xd9b372);
+      // Toko-toko etalase kiri & kanan
+      g.rect(-420, -110, 260, 300).fill(0xfaf6f0).stroke({ color: 0xd9a85b, width: 6 });
+      g.rect(-390, -80, 200, 180).fill(0xcfe4f0);
+      g.rect(160, -110, 260, 300).fill(0xfaf6f0).stroke({ color: 0x6ba6cc, width: 6 });
+      g.rect(190, -80, 200, 180).fill(0xf7d8c6);
+      // Pagar lantai 2 tengah
+      g.rect(-155, -20, 310, 12).fill(0xc79a52);
+      g.rect(-155, -8, 310, 44).fill({ color: 0xbde0f2, alpha: 0.55 });
+      // Lantai marmer cerah
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0xebe6de);
+      g.rect(LEFT, FLOOR_Y + 44, WIDTH, FLOOR_HEIGHT).fill(0xd4cdc2);
+      break;
+    }
+
+    case 'perpustakaan': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0xefe2ce);
+      // Rak buku tinggi penuh warna
+      const bookColors = [0xc94a3d, 0x3f7fb0, 0x4b9158, 0xd9a038, 0x7d579c, 0xd96e3b];
+      for (const rx of [-430, -190, 50, 290]) {
+        g.rect(rx, -180, 150, 372).fill(0x6e4326).stroke({ color: 0x4a2c18, width: 4 });
+        for (let row = 0; row < 5; row++) {
+          const sy = -150 + row * 68;
+          g.rect(rx + 6, sy + 52, 138, 10).fill(0x8a5836);
+          for (let b = 0; b < 7; b++) {
+            g.rect(rx + 12 + b * 18, sy + 10 + ((b + row) % 2) * 8, 14, 42 - ((b + row) % 2) * 8).fill(bookColors[(b + row) % bookColors.length]);
+          }
+        }
+      }
+      // Lantai kayu perpustakaan tenang
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0xa88059);
+      g.rect(LEFT, FLOOR_Y + 46, WIDTH, FLOOR_HEIGHT).fill(0x82613f);
+      break;
+    }
+
+    case 'lapangan': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0x5eb7f2);
+      g.rect(LEFT, -40, WIDTH, 232).fill(0xc8eaff);
+      drawCloud(g, -290, -220, 1.15);
+      drawCloud(g, 240, -190, 1.0);
+      // Tribun penonton warna-warni di kejauhan
+      g.rect(-560, 24, 1120, 96).fill(0x8b95a3);
+      for (let ty = 38; ty <= 98; ty += 20) {
+        g.rect(-540, ty, 1080, 8).fill(0x6e7887);
+      }
+      // Gawang bola
+      g.rect(-150, 32, 300, 10).fill(0xffffff);
+      g.rect(-150, 32, 10, 146).fill(0xffffff);
+      g.rect(140, 32, 10, 146).fill(0xffffff);
+      // Rumput lapangan belang hijau
+      g.rect(LEFT, 152, WIDTH, FLOOR_HEIGHT).fill(0x48a842);
+      for (let gx = -900; gx <= 900; gx += 180) {
+        g.rect(gx, 152, 90, FLOOR_HEIGHT).fill(0x3f963a);
+      }
+      // Garis putih lapangan
+      g.rect(-280, FLOOR_Y + 6, 560, 6).fill({ color: 0xffffff, alpha: 0.85 });
+      break;
+    }
+
+    case 'bioskop': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT + FLOOR_HEIGHT).fill(0x1b1021);
+      // Tirai beludru merah kiri & kanan
+      g.rect(-460, -340, 160, 560).fill(0x821e2e);
+      g.rect(300, -340, 160, 560).fill(0x821e2e);
+      for (let fx = -440; fx <= -320; fx += 30) {
+        g.rect(fx, -340, 12, 560).fill(0x5e1320);
+      }
+      for (let fx = 320; fx <= 440; fx += 30) {
+        g.rect(fx, -340, 12, 560).fill(0x5e1320);
+      }
+      // Layar bioskop besar bercahaya
+      g.roundRect(-270, -210, 540, 290, 8).fill(0xe4ecf5).stroke({ color: 0x3b2d42, width: 12 });
+      g.rect(-270, -210, 540, 290).fill({ color: 0x9fc4f0, alpha: 0.25 });
+      // Karpet merah & lampu tangga redup
+      g.rect(LEFT, FLOOR_Y - 12, WIDTH, FLOOR_HEIGHT).fill(0x4a1924);
+      g.rect(-200, FLOOR_Y - 4, 400, 12).fill({ color: 0xe5a035, alpha: 0.28 });
+      break;
+    }
+
+    case 'bengkel': {
+      g.rect(LEFT, TOP, WIDTH, SKY_HEIGHT).fill(0xc4cbd2);
+      // Pintu rolling door bergaris
+      g.rect(-260, -170, 520, 362).fill(0x959ea8).stroke({ color: 0x5c646d, width: 8 });
+      for (let ry = -150; ry <= 165; ry += 28) {
+        g.rect(-254, ry, 508, 6).fill(0x7c858f);
+      }
+      // Papan nama oranye bengkel
+      g.rect(-360, -240, 720, 56).fill(0xd96b38).stroke({ color: 0x383d42, width: 4 });
+      // Rak perkakas & ban cadangan
+      g.circle(-350, 146, 46).fill(0x282c30);
+      g.circle(-350, 146, 20).fill(0x7f8891);
+      g.rect(280, -40, 120, 232).fill(0x525861);
+      g.rect(294, 40, 92, 16).fill(0xd94b4b);
+      // Lantai semen bengkel
+      g.rect(LEFT, FLOOR_Y - 2, WIDTH, FLOOR_HEIGHT).fill(0x686e75);
+      g.rect(LEFT, FLOOR_Y + 46, WIDTH, FLOOR_HEIGHT).fill(0x4f5459);
       break;
     }
 
