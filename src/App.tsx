@@ -283,6 +283,7 @@ export default function App() {
     showSelectionBox: false,
     showWayangRods: false,
     ambientAnimation: true,
+    cartoonFx: true,
   });
 
   const [past, setPast] = useState<HistorySnapshot[]>([]);
@@ -829,6 +830,9 @@ export default function App() {
         if (step.action === 'music') {
           storySpeechPendingRef.current = false;
           setMoodMusicDucking(false);
+          if (step.musicMood === 'kaget') {
+            stageRef.current?.triggerImpact('shock');
+          }
           if (bgmEnabledRef.current) {
             playMoodMusic(step.musicMood ?? 'mati', bgmVolumeRef.current);
           } else {

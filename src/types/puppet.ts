@@ -467,6 +467,7 @@ export interface StageOptions {
   showSelectionBox: boolean;
   showWayangRods: boolean;
   ambientAnimation?: boolean;
+  cartoonFx?: boolean;
 }
 
 export interface HistorySnapshot {

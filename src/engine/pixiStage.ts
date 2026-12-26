@@ -61,6 +61,7 @@ import {
   isLightBackground,
 } from './backgrounds';
 import { BackgroundAmbientController } from './ambientLayer';
+import { drawActorCartoonFx } from './cartoonFx';
 import {
   buildBuiltinPropContainer,
   getBuiltinPropMeta,
@@ -434,6 +435,7 @@ export class PixiPuppetStage {
   private wayangHandleGraphics = new Map<WayangHandleId, Graphics>();
   private wayangLabel: Text | null = null;
   private propsFrontLayer = new Container();
+  private cartoonFxLayer = new Graphics();
   private speechBubbleLayer = new Container();
   private speechBubbleBg = new Graphics();
   private speechBubbleText: Text | null = null;
@@ -504,6 +506,11 @@ export class PixiPuppetStage {
   private camFocusFromY = 0;
   private camFocusFromZoom = 1;
   private camFocusStartTime = 0;
+  private shakePower = 0;
+  private snapZoomBoost = 0;
+  private lastMainExpr: ExpressionId = 'neutral';
+  private lastMainMove: MovementId = 'idle';
+  private extraPrevState = new Map<string, { expr: ExpressionId; move: MovementId }>();
   private smoothedFacing = 1;
   private smoothedSideCompression = 1;
   private viewportW = 800;
@@ -699,6 +706,7 @@ export class PixiPuppetStage {
     this.cameraContainer.addChild(this.characterShadow);
     this.cameraContainer.addChild(this.characterRoot);
     this.cameraContainer.addChild(this.propsFrontLayer);
+    this.cameraContainer.addChild(this.cartoonFxLayer);
     this.cameraContainer.addChild(this.extraSpeechLayer);
     this.cameraContainer.addChild(this.speechBubbleLayer);
 
@@ -892,6 +900,17 @@ export class PixiPuppetStage {
   public setZoom(z: number): void {
     this.userZoomOffset = Math.max(0.2, Math.min(4.5, z));
     this.callbacks.onZoomChange(this.userZoomOffset);
+  }
+
+  public triggerImpact(kind: 'shock' | 'hit'): void {
+    if (this.state.options.cartoonFx === false) return;
+    if (kind === 'shock') {
+      this.shakePower = Math.max(this.shakePower, 13);
+      this.snapZoomBoost = Math.max(this.snapZoomBoost, 0.14);
+    } else {
+      this.shakePower = Math.max(this.shakePower, 17);
+      this.snapZoomBoost = Math.max(this.snapZoomBoost, 0.08);
+    }
   }
 
   public destroy(): void {
@@ -2812,7 +2831,29 @@ export class PixiPuppetStage {
       }
     }
 
+    // Decay cartoon camera juice smoothly
+    this.shakePower = dampValue(this.shakePower, 0, 10.5, dt);
+    if (this.shakePower < 0.25) this.shakePower = 0;
+    this.snapZoomBoost = dampValue(this.snapZoomBoost, 0, 6.5, dt);
+    if (this.snapZoomBoost < 0.004) this.snapZoomBoost = 0;
+
+    const cartoonFxOn = this.state.options.cartoonFx !== false;
+    this.cartoonFxLayer.clear();
+
+    const shakeX =
+      cartoonFxOn && this.shakePower > 0
+        ? Math.sin(this.elapsedTime * 62) * this.shakePower
+        : 0;
+    const shakeY =
+      cartoonFxOn && this.shakePower > 0
+        ? Math.cos(this.elapsedTime * 53) * this.shakePower * 0.72
+        : 0;
+    const zoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
+
     if (this.state.stageEmpty) {
+      this.lastMainExpr = 'neutral';
+      this.lastMainMove = 'idle';
+      this.extraPrevState.clear();
       this.characterRoot.visible = false;
       this.characterShadow.visible = false;
       this.speechBubbleLayer.visible = false;
@@ -2821,10 +2862,10 @@ export class PixiPuppetStage {
       this.camX = dampValue(this.camX, this.userPanX, 7.5, dt);
       this.camY = dampValue(this.camY, this.userPanY, 7.5, dt);
       this.cameraContainer.position.set(
-        this.viewportW * 0.5 + this.camX * this.baseScale,
-        this.viewportH * 0.58 + this.camY * this.baseScale
+        this.viewportW * 0.5 + (this.camX + shakeX) * this.baseScale,
+        this.viewportH * 0.58 + (this.camY + shakeY) * this.baseScale
       );
-      this.cameraContainer.scale.set(this.viewZoom);
+      this.cameraContainer.scale.set(this.viewZoom * zoomBoost);
       this.bgSpriteLayer.scale.set(1);
       const emptyParallaxX = Math.max(-110, Math.min(110, -this.camX * 0.14));
       const emptyParallaxY = Math.max(-42, Math.min(42, -this.camY * 0.07));
@@ -2838,14 +2879,56 @@ export class PixiPuppetStage {
       return;
     }
 
+    // Trigger camera shake & snap-zoom on punchline / impact transitions
+    if (activeExpression !== this.lastMainExpr) {
+      if (
+        activeExpression === 'surprised' ||
+        activeExpression === 'angry' ||
+        activeExpression === 'pain' ||
+        activeExpression === 'afraid'
+      ) {
+        this.triggerImpact('shock');
+      }
+      this.lastMainExpr = activeExpression;
+    }
+    if (activeMovement !== this.lastMainMove) {
+      if (
+        activeMovement === 'fall' ||
+        activeMovement === 'slip' ||
+        activeMovement === 'dead' ||
+        activeMovement === 'punch' ||
+        activeMovement === 'kick' ||
+        activeMovement === 'stomp'
+      ) {
+        this.triggerImpact('hit');
+      } else if (
+        activeMovement === 'scream_up' ||
+        activeMovement === 'panic_run' ||
+        activeMovement === 'flee'
+      ) {
+        this.triggerImpact('shock');
+      }
+      this.lastMainMove = activeMovement;
+    }
+
+    const activeShakeX =
+      cartoonFxOn && this.shakePower > 0
+        ? Math.sin(this.elapsedTime * 62) * this.shakePower
+        : 0;
+    const activeShakeY =
+      cartoonFxOn && this.shakePower > 0
+        ? Math.cos(this.elapsedTime * 53) * this.shakePower * 0.72
+        : 0;
+    const activeZoomBoost = cartoonFxOn ? 1 + this.snapZoomBoost : 1;
+
     this.characterRoot.visible = true;
     this.characterShadow.visible = true;
 
     this.cameraContainer.position.set(
-      this.viewportW * 0.5 + this.camX * this.baseScale,
-      this.viewportH * 0.58 + this.camY * this.baseScale
+      this.viewportW * 0.5 + (this.camX + activeShakeX) * this.baseScale,
+      this.viewportH * 0.58 + (this.camY + activeShakeY) * this.baseScale
     );
-    this.cameraContainer.scale.set(this.viewZoom);
+    this.cameraContainer.scale.set(this.viewZoom * activeZoomBoost);
     this.bgSpriteLayer.scale.set(1 / Math.min(1, fit));
 
     // Gentle 2.5D parallax shift so backgrounds glide behind foreground characters
@@ -2938,6 +3021,21 @@ export class PixiPuppetStage {
 
     // Update Speech Bubble tracking live head position
     this.updateSpeechBubble(headWorldX, headWorldY, baseTransform.scale);
+
+    // Draw cartoon comedy VFX for main actor
+    if (cartoonFxOn) {
+      drawActorCartoonFx(this.cartoonFxLayer, {
+        x: charPosX,
+        y: charPosY,
+        headX: headWorldX,
+        headY: headWorldY,
+        scale: baseTransform.scale,
+        facing: this.smoothedFacing,
+        expression: activeExpression,
+        movement: activeMovement,
+        time: this.elapsedTime,
+      });
+    }
 
     // Update all secondary (non-active) actors on the same stage
     this.updateExtraActors(dt);
@@ -3081,7 +3179,14 @@ export class PixiPuppetStage {
 
   private updateExtraActors(dt: number): void {
     const actors = this.state.extraActors ?? [];
-    if (actors.length === 0) return;
+    if (actors.length === 0) {
+      this.extraPrevState.clear();
+      return;
+    }
+    const activeExtraIds = new Set(actors.map((a) => a.instanceId));
+    for (const key of this.extraPrevState.keys()) {
+      if (!activeExtraIds.has(key)) this.extraPrevState.delete(key);
+    }
     const charById = new Map(this.state.characters.map((c) => [c.id, c]));
     const useTimeline =
       !this.state.isRecording &&
@@ -3374,13 +3479,64 @@ export class PixiPuppetStage {
         }
       }
 
+      const headWb = wbMap.head ?? DEFAULT_WORLD_BONE;
+      const hwx = ax + headWb.x * actor.transform.scale * entry.smoothedFacing;
+      const hwy = ay + (headWb.y - 52) * actor.transform.scale;
+
+      const prevExtra = this.extraPrevState.get(actor.instanceId);
+      if (prevExtra) {
+        if (actorExpression !== prevExtra.expr) {
+          if (
+            actorExpression === 'surprised' ||
+            actorExpression === 'angry' ||
+            actorExpression === 'pain' ||
+            actorExpression === 'afraid'
+          ) {
+            this.triggerImpact('shock');
+          }
+        }
+        if (actorMovement !== prevExtra.move) {
+          if (
+            actorMovement === 'fall' ||
+            actorMovement === 'slip' ||
+            actorMovement === 'dead' ||
+            actorMovement === 'punch' ||
+            actorMovement === 'kick' ||
+            actorMovement === 'stomp'
+          ) {
+            this.triggerImpact('hit');
+          } else if (
+            actorMovement === 'scream_up' ||
+            actorMovement === 'panic_run' ||
+            actorMovement === 'flee'
+          ) {
+            this.triggerImpact('shock');
+          }
+        }
+      }
+      this.extraPrevState.set(actor.instanceId, {
+        expr: actorExpression,
+        move: actorMovement,
+      });
+
+      if (this.state.options.cartoonFx !== false) {
+        drawActorCartoonFx(this.cartoonFxLayer, {
+          x: ax,
+          y: ay,
+          headX: hwx,
+          headY: hwy,
+          scale: actor.transform.scale,
+          facing: entry.smoothedFacing,
+          expression: actorExpression,
+          movement: actorMovement,
+          time: this.elapsedTime,
+        });
+      }
+
       const txt = actor.speechText.trim();
       if (!actor.showSpeechBubble || !txt) {
         entry.speechLayer.visible = false;
       } else {
-        const headWb = wbMap.head ?? DEFAULT_WORLD_BONE;
-        const hwx = ax + headWb.x * actor.transform.scale * entry.smoothedFacing;
-        const hwy = ay + (headWb.y - 52) * actor.transform.scale;
         entry.speechLayer.visible = true;
         entry.speechText.text = txt;
         entry.speechText.anchor.set(0.5);

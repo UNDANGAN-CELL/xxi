@@ -25,6 +25,7 @@ export interface PuppetStageHandle {
   startCapture: (width: number, height: number) => HTMLCanvasElement;
   stopCapture: () => void;
   setZoom: (zoom: number) => void;
+  triggerImpact: (kind: 'shock' | 'hit') => void;
 }
 
 interface PuppetStageViewportProps {
@@ -122,6 +123,7 @@ export const PuppetStageViewport = React.forwardRef<
     },
     stopCapture: () => stageRef.current?.stopCapture(),
     setZoom: (z: number) => stageRef.current?.setZoom(z),
+    triggerImpact: (kind: 'shock' | 'hit') => stageRef.current?.triggerImpact(kind),
   }));
 
   useEffect(() => {

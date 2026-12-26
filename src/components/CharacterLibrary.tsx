@@ -1127,6 +1127,18 @@ export const CharacterLibrary: React.FC<CharacterLibraryProps> = ({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
+            onClick={() => onToggleStageOption('cartoonFx')}
+            title="Nyalakan / matikan efek komedi kartun otomatis (!, ?, Zzz, debu, bintang) & guncangan kamera"
+            className={`col-span-2 px-2 py-1.5 rounded text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+              stageOptions.cartoonFx !== false
+                ? 'bg-[#1F242C] border-[#E5A035]/65 text-[#F2BD62]'
+                : 'bg-transparent border-[#2A303B] text-[#8D96A5] hover:text-[#E6E9EF]'
+            }`}
+          >
+            Efek Kartun
+          </button>
+          <button
+            type="button"
             onClick={() => onToggleStageOption('ambientAnimation')}
             title="Nyalakan / matikan animasi bawaan latar (burung, kelelawar, cicak, uap, daun)"
             className={`px-2 py-1.5 rounded text-[11px] border transition-colors cursor-pointer whitespace-nowrap ${
